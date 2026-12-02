@@ -5,8 +5,11 @@ import {
   loadConfig,
   saveConfig,
   resetConfig,
-  buildShareUrl
+  buildShareUrl,
+  buildCompactQrUrl
 } from './data/defaultData.js';
+import { TRANSLATIONS } from './i18n/translations.js';
+import { renderRealQrToCanvas, downloadQrGiftCardPng } from './utils/qrGiftCard.js';
 import { Soundscape } from './audio/soundscape.js';
 import { AnniversaryScene } from './scene/AnniversaryScene.js';
 
@@ -16,14 +19,35 @@ let isTourRunning = false;
 let tourTimer = null;
 let previewTimer = null;
 let previewedTheme = null;
+
+// Voice recorder state
+let mediaRecorder = null;
+let voiceChunks = [];
+let voiceRecInterval = null;
+let voiceRecSeconds = 0;
+
 const soundscape = new Soundscape();
+
+function t(key) {
+  const dict = TRANSLATIONS[config.lang] || TRANSLATIONS.en;
+  return dict[key] ?? TRANSLATIONS.en[key] ?? key;
+}
 
 // DOM elements
 const canvas = document.getElementById('scene-canvas');
 const introOverlay = document.getElementById('intro-overlay');
 const openKeepsakeBtn = document.getElementById('open-keepsake-btn');
+const openKeepsakeLabel = document.getElementById('open-keepsake-label');
 const topHud = document.getElementById('top-hud');
 const bottomDock = document.getElementById('bottom-dock');
+
+const langToggleIntro = document.getElementById('lang-toggle-intro');
+const langToggleHud = document.getElementById('lang-toggle-hud');
+
+const passcodeGate = document.getElementById('passcode-gate');
+const passcodePromptDisplay = document.getElementById('passcode-prompt-display');
+const passcodeGuessInput = document.getElementById('passcode-guess-input');
+const passcodeError = document.getElementById('passcode-error');
 
 const introTitle = document.getElementById('intro-title');
 const introNames = document.getElementById('intro-names');
@@ -52,14 +76,28 @@ const letterDateBadge = document.getElementById('letter-date-badge');
 const letterGreetingDisplay = document.getElementById('letter-greeting-display');
 const letterBodyDisplay = document.getElementById('letter-body-display');
 const letterSignoffDisplay = document.getElementById('letter-signoff-display');
+const letterVoiceBox = document.getElementById('letter-voice-box');
+const letterVoicePlayBtn = document.getElementById('letter-voice-play-btn');
+const letterVoiceDuration = document.getElementById('letter-voice-duration');
+const letterVoiceAudio = document.getElementById('letter-voice-audio');
 
 const studioBackdrop = document.getElementById('studio-backdrop');
 const inputNames = document.getElementById('input-names');
 const inputTitle = document.getElementById('input-title');
 const inputDate = document.getElementById('input-date');
+const inputPasscodePrompt = document.getElementById('input-passcode-prompt');
+const inputPasscodeAnswer = document.getElementById('input-passcode-answer');
+const passcodeProLock = document.getElementById('passcode-pro-lock');
+const passcodeEditorFields = document.getElementById('passcode-editor-fields');
+
 const inputLetterGreeting = document.getElementById('input-letter-greeting');
 const inputLetterBody = document.getElementById('input-letter-body');
 const inputLetterSignoff = document.getElementById('input-letter-signoff');
+const btnVoiceRecord = document.getElementById('btn-voice-record');
+const voiceRecTimer = document.getElementById('voice-rec-timer');
+const btnVoiceClear = document.getElementById('btn-voice-clear');
+const studioVoicePreview = document.getElementById('studio-voice-preview');
+
 const memoriesEditorList = document.getElementById('memories-editor-list');
 
 const upgradeModal = document.getElementById('upgrade-modal');
@@ -88,6 +126,13 @@ function showToast(msg) {
   toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2800);
 }
 
+function formatDuration(sec) {
+  const s = Math.max(0, Math.round(sec || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, '0')}`;
+}
+
 // Initialize 3D Scene
 const scene = new AnniversaryScene(canvas, config, {
   onSelectMemory: (index) => {
@@ -102,7 +147,7 @@ function isChapterLocked(index) {
 }
 
 function applyThemeClass(themeId) {
-  Object.values(THEMES).forEach((t) => document.body.classList.remove(t.cssClass));
+  Object.values(THEMES).forEach((tObj) => document.body.classList.remove(tObj.cssClass));
   const theme = THEMES[themeId] || THEMES.rosegold;
   document.body.classList.add(theme.cssClass);
   const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -111,24 +156,106 @@ function applyThemeClass(themeId) {
   }
 }
 
+function applyLanguageToDOM() {
+  document.documentElement.lang = config.lang || 'en';
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.getAttribute('data-i18n');
+    if (key) el.textContent = t(key);
+  });
+
+  passcodeGuessInput.placeholder = t('passcodePlaceholder');
+
+  const pillText = config.lang === 'vi' ? 'VI · en' : 'EN · vi';
+  langToggleIntro.textContent = pillText;
+  langToggleHud.textContent = pillText;
+
+  // Dynamic button labels
+  musicLabel.textContent = soundscape.isPlaying ? t('dockMusic') : t('dockMuted');
+  tourLabel.textContent = isTourRunning ? t('dockStop') : t('dockTour');
+
+  // Passcode CTA label
+  const hasPasscode = Boolean(config.passcodeAnswer && config.passcodeAnswer.trim());
+  openKeepsakeLabel.textContent = hasPasscode ? t('passcodeUnlock') : t('openKeepsake');
+}
+
+function syncVoiceUI() {
+  const hasVoice = Boolean(config.voiceNoteData);
+
+  // Studio Voice Recorder state
+  if (!config.isPro) {
+    btnVoiceRecord.textContent = t('voiceProBtn');
+    btnVoiceClear.classList.add('hidden');
+    studioVoicePreview.classList.add('hidden');
+  } else if (mediaRecorder && mediaRecorder.state === 'recording') {
+    btnVoiceRecord.textContent = t('voiceStop');
+    btnVoiceRecord.classList.add('recording');
+    voiceRecTimer.classList.remove('hidden');
+  } else {
+    btnVoiceRecord.textContent = t('voiceRecord');
+    btnVoiceRecord.classList.remove('recording');
+    voiceRecTimer.classList.add('hidden');
+    if (hasVoice) {
+      studioVoicePreview.src = config.voiceNoteData;
+      studioVoicePreview.classList.remove('hidden');
+      btnVoiceClear.classList.remove('hidden');
+    } else {
+      studioVoicePreview.removeAttribute('src');
+      studioVoicePreview.classList.add('hidden');
+      btnVoiceClear.classList.add('hidden');
+    }
+  }
+
+  // Love Letter Voice Player state
+  if (hasVoice) {
+    letterVoiceBox.classList.remove('hidden');
+    if (letterVoiceAudio.src !== config.voiceNoteData) {
+      letterVoiceAudio.src = config.voiceNoteData;
+    }
+    letterVoiceDuration.textContent = formatDuration(config.voiceNoteDuration);
+    letterVoicePlayBtn.textContent = letterVoiceAudio.paused ? t('voicePlay') : t('voicePause');
+  } else {
+    letterVoiceBox.classList.add('hidden');
+    letterVoiceAudio.pause();
+    letterVoiceAudio.removeAttribute('src');
+  }
+}
+
 function applyConfigToUI() {
   applyThemeClass(config.theme);
+  applyLanguageToDOM();
 
   // Plan badge
   if (config.isPro) {
-    planBadgeBtn.textContent = 'Eternal ✦';
+    planBadgeBtn.textContent = t('proBadge');
     planBadgeBtn.classList.add('is-pro');
-    planBadgeBtn.title = 'Eternal Keepsake active — click to switch back to Free Preview';
   } else {
-    planBadgeBtn.textContent = 'Free Preview · Upgrade ✦';
+    planBadgeBtn.textContent = t('freeBadge');
     planBadgeBtn.classList.remove('is-pro');
-    planBadgeBtn.title = 'Unlock Eternal Keepsake';
   }
 
-  // Update Pro tags in theme chips
+  // Pro tags
   document.querySelectorAll('[data-pro-tag]').forEach((tag) => {
-    tag.textContent = config.isPro ? 'Unlocked' : '✦ Pro';
+    tag.textContent = config.isPro ? '✓' : '✦ Pro';
   });
+
+  // Passcode gate on intro
+  const hasPasscode = Boolean(config.passcodeAnswer && config.passcodeAnswer.trim());
+  if (hasPasscode) {
+    passcodeGate.classList.remove('hidden');
+    passcodePromptDisplay.textContent =
+      config.passcodePrompt || 'Enter our secret passcode to open';
+  } else {
+    passcodeGate.classList.add('hidden');
+  }
+
+  // Passcode editor in Studio
+  if (config.isPro) {
+    passcodeProLock.classList.add('hidden');
+    passcodeEditorFields.classList.remove('hidden');
+  } else {
+    passcodeProLock.classList.remove('hidden');
+    passcodeEditorFields.classList.add('hidden');
+  }
 
   // Titles & names
   introTitle.textContent = config.anniversaryTitle;
@@ -146,6 +273,8 @@ function applyConfigToUI() {
   inputNames.value = config.coupleNames;
   inputTitle.value = config.anniversaryTitle;
   inputDate.value = config.startDate;
+  inputPasscodePrompt.value = config.passcodePrompt || '';
+  inputPasscodeAnswer.value = config.passcodeAnswer || '';
   inputLetterGreeting.value = config.letterGreeting;
   inputLetterBody.value = config.letterBody;
   inputLetterSignoff.value = config.letterSignoff;
@@ -154,9 +283,19 @@ function applyConfigToUI() {
     chip.classList.toggle('active', chip.dataset.theme === config.theme);
   });
 
+  syncVoiceUI();
+
   if (activeMemoryIndex >= 0 && config.memories[activeMemoryIndex]) {
     renderMemoryPanel(activeMemoryIndex);
   }
+}
+
+function toggleLanguage() {
+  config.lang = config.lang === 'vi' ? 'en' : 'vi';
+  saveConfig(config);
+  applyConfigToUI();
+  renderMemoriesEditor();
+  showToast(config.lang === 'vi' ? 'Đã chuyển sang Tiếng Việt' : 'Switched to English');
 }
 
 function updateCounter() {
@@ -213,12 +352,7 @@ function closeMemoryPanel() {
 }
 
 function openUpgradeModal(contextMessage) {
-  if (contextMessage) {
-    upgradeContext.textContent = contextMessage;
-  } else {
-    upgradeContext.textContent =
-      'You’ve felt the spark—unlock the full private universe crafted just for the two of you.';
-  }
+  upgradeContext.textContent = contextMessage || t('upgradeContextDefault');
   upgradeModal.classList.remove('hidden');
 }
 
@@ -236,11 +370,14 @@ function unlockEternalEdition() {
   upgradeModal.classList.add('hidden');
   renderMemoriesEditor();
 
-  // Celebratory unlock feedback
   soundscape.playRevealChord();
   scene.launchWish();
   setTimeout(() => scene.launchWish(), 350);
-  showToast('✦ Eternal Keepsake Unlocked! All chapters, photos, themes & QR Card active.');
+  showToast(
+    config.lang === 'vi'
+      ? '✦ Đã mở khóa Bản Vĩnh Cửu! Trọn bộ ảnh, giọng nói, mật mã & thiệp QR đã sẵn sàng.'
+      : '✦ Eternal Keepsake Unlocked! Photos, Voice Notes, Passcode & QR Card active.'
+  );
 }
 
 function startThemePreview(themeId) {
@@ -279,18 +416,20 @@ function startThemePreview(themeId) {
 function startStoryTour() {
   if (!config.isPro) {
     openUpgradeModal(
-      'Cinematic 3D Story Tour flies your partner automatically through every chapter with synchronized music and finale fireworks.'
+      config.lang === 'vi'
+        ? 'Trình Chiếu 3D Tự Động đưa người thương bay qua từng khung ảnh kỷ niệm cùng âm nhạc và pháo hoa.'
+        : 'Cinematic 3D Story Tour flies your partner automatically through every chapter with synchronized music and finale fireworks.'
     );
     return;
   }
   isTourRunning = true;
   btnTour.classList.add('active');
   tourIcon.textContent = '■';
-  tourLabel.textContent = 'Stop';
+  tourLabel.textContent = t('dockStop');
   if (!soundscape.isPlaying) {
     soundscape.startAmbient();
     btnMusic.classList.add('active');
-    musicLabel.textContent = 'Music';
+    musicLabel.textContent = t('dockMusic');
   }
 
   let step = 0;
@@ -302,7 +441,7 @@ function startStoryTour() {
       scene.launchWish();
       setTimeout(() => scene.launchWish(), 380);
       soundscape.playRevealChord();
-      showToast('✦ Story Tour complete');
+      showToast(config.lang === 'vi' ? '✦ Kết thúc trình chiếu' : '✦ Story Tour complete');
       return;
     }
     scene.focusOnMemory(step);
@@ -319,63 +458,109 @@ function stopStoryTour() {
   clearTimeout(tourTimer);
   btnTour.classList.remove('active');
   tourIcon.textContent = '▶';
-  tourLabel.textContent = 'Tour';
+  tourLabel.textContent = t('dockTour');
 }
 
-// Deterministic stylized QR code renderer for the Gift Card preview
-function renderQrGiftCard() {
-  const url = buildShareUrl(config);
-  const slug = (config.coupleNames || 'our-keepsake')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+// Real Scannable QR Gift Card Modal
+async function openQrGiftCardModal() {
+  const url = buildCompactQrUrl(config);
+  const displayHost =
+    window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
+      ? 'haothien9x98.github.io/ATG-Gift'
+      : window.location.host + window.location.pathname.replace(/\/$/, '');
 
   qrCardTitle.textContent = config.coupleNames;
   qrCardSub.textContent = config.anniversaryTitle;
-  qrUrlLabel.textContent = `keepsake.love/${slug || 'forever'}`;
-
-  const ctx = qrCanvas.getContext('2d');
-  const size = qrCanvas.width;
-  const cells = 21;
-  const cell = Math.floor(size / cells);
-  ctx.fillStyle = '#fdf9f4';
-  ctx.fillRect(0, 0, size, size);
-
-  // Simple deterministic hash from URL
-  let hash = 2166136261;
-  for (let i = 0; i < url.length; i++) {
-    hash ^= url.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  const drawFinder = (gx, gy) => {
-    ctx.fillStyle = '#1b102c';
-    ctx.fillRect(gx * cell, gy * cell, 7 * cell, 7 * cell);
-    ctx.fillStyle = '#fdf9f4';
-    ctx.fillRect((gx + 1) * cell, (gy + 1) * cell, 5 * cell, 5 * cell);
-    ctx.fillStyle = '#1b102c';
-    ctx.fillRect((gx + 2) * cell, (gy + 2) * cell, 3 * cell, 3 * cell);
-  };
-
-  drawFinder(0, 0);
-  drawFinder(cells - 7, 0);
-  drawFinder(0, cells - 7);
-
-  ctx.fillStyle = '#1b102c';
-  for (let y = 0; y < cells; y++) {
-    for (let x = 0; x < cells; x++) {
-      const inTopLeft = x < 8 && y < 8;
-      const inTopRight = x >= cells - 8 && y < 8;
-      const inBottomLeft = x < 8 && y >= cells - 8;
-      if (inTopLeft || inTopRight || inBottomLeft) continue;
-      hash = (hash * 1664525 + 1013904223) >>> 0;
-      if ((hash >>> 28) % 2 === 0) {
-        ctx.fillRect(x * cell, y * cell, cell - 0.5, cell - 0.5);
-      }
-    }
-  }
-
+  qrUrlLabel.textContent = displayHost;
   qrModal.classList.remove('hidden');
+
+  try {
+    await renderRealQrToCanvas(qrCanvas, url);
+  } catch (err) {
+    console.error('QR render error:', err);
+    showToast('Could not render QR code');
+  }
+}
+
+// Voice-Note Recorder (Browser MediaRecorder API)
+async function toggleVoiceRecording() {
+  if (!config.isPro) {
+    openUpgradeModal(
+      config.lang === 'vi'
+        ? 'Ghi âm lời nhắn giọng nói thật của bạn ngay trong phong thư tình 3D.'
+        : 'Record a personal 60-second voice message that plays when your partner opens the wax-sealed love letter.'
+    );
+    return;
+  }
+
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+    return;
+  }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast(
+      config.lang === 'vi'
+        ? 'Trình duyệt này chưa hỗ trợ ghi âm micro.'
+        : 'Voice recording is not supported in this browser.'
+    );
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    voiceChunks = [];
+    voiceRecSeconds = 0;
+    mediaRecorder = new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) voiceChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = () => {
+      clearInterval(voiceRecInterval);
+      stream.getTracks().forEach((track) => track.stop());
+      const blob = new Blob(voiceChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        config.voiceNoteData = reader.result;
+        config.voiceNoteDuration = Math.max(1, voiceRecSeconds);
+        saveConfig(config);
+        syncVoiceUI();
+        showToast(
+          config.lang === 'vi'
+            ? 'Đã lưu lời nhắn giọng nói vào phong thư!'
+            : 'Voice note saved inside your Love Letter!'
+        );
+      };
+      reader.readAsDataURL(blob);
+    };
+
+    // Pause ambient music while recording
+    if (soundscape.isPlaying) {
+      soundscape.stopAmbient();
+      btnMusic.classList.remove('active');
+      musicLabel.textContent = t('dockMuted');
+    }
+
+    mediaRecorder.start();
+    voiceRecTimer.textContent = '0:00';
+    syncVoiceUI();
+
+    voiceRecInterval = setInterval(() => {
+      voiceRecSeconds += 1;
+      voiceRecTimer.textContent = formatDuration(voiceRecSeconds);
+      if (voiceRecSeconds >= 60 && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+      }
+    }, 1000);
+  } catch {
+    showToast(
+      config.lang === 'vi'
+        ? 'Vui lòng cấp quyền Micro để ghi âm lời nhắn.'
+        : 'Microphone permission is needed to record a voice note.'
+    );
+  }
 }
 
 function renderMemoriesEditor() {
@@ -389,10 +574,14 @@ function renderMemoriesEditor() {
       card.innerHTML = `
         <div class="mem-editor-top">
           <span>CHAPTER 0${idx + 1} · ✦ ETERNAL</span>
-          <button type="button" class="ghost-btn unlock-row-btn">Unlock</button>
+          <button type="button" class="ghost-btn unlock-row-btn">${config.lang === 'vi' ? 'Mở khóa' : 'Unlock'}</button>
         </div>
         <p class="studio-note">
-          <strong>${escapeHtml(mem.title)}</strong> — Unlock Eternal Keepsake to customize Chapters 03–06 and upload personal photos.
+          <strong>${escapeHtml(mem.title)}</strong> — ${
+            config.lang === 'vi'
+              ? 'Mở khóa Bản Vĩnh Cửu để tùy chỉnh Chương 03–06 và tải ảnh thật.'
+              : 'Unlock Eternal Keepsake to customize Chapters 03–06 and upload personal photos.'
+          }
         </p>
       `;
       card.querySelector('.unlock-row-btn').addEventListener('click', () => {
@@ -516,7 +705,20 @@ function escapeHtml(str) {
 
 // --- Event Listeners ---
 
-openKeepsakeBtn.addEventListener('click', () => {
+function attemptOpenKeepsake() {
+  const expected = (config.passcodeAnswer || '').trim().toLowerCase();
+  if (expected) {
+    const guess = (passcodeGuessInput.value || '').trim().toLowerCase();
+    if (guess !== expected) {
+      passcodeError.classList.remove('hidden');
+      passcodeGate.classList.remove('shake');
+      void passcodeGate.offsetWidth;
+      passcodeGate.classList.add('shake');
+      return;
+    }
+    passcodeError.classList.add('hidden');
+  }
+
   introOverlay.classList.add('hidden');
   topHud.classList.remove('hidden');
   bottomDock.classList.remove('hidden');
@@ -524,19 +726,28 @@ openKeepsakeBtn.addEventListener('click', () => {
   soundscape.playRevealChord();
   soundscape.startAmbient();
   btnMusic.classList.add('active');
-  musicLabel.textContent = 'Music';
+  musicLabel.textContent = t('dockMusic');
+}
+
+openKeepsakeBtn.addEventListener('click', attemptOpenKeepsake);
+passcodeGuessInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') attemptOpenKeepsake();
 });
+
+langToggleIntro.addEventListener('click', toggleLanguage);
+langToggleHud.addEventListener('click', toggleLanguage);
 
 planBadgeBtn.addEventListener('click', () => {
   if (config.isPro) {
-    // Allow demo reviewer to toggle back to Free Preview
     config.isPro = false;
     config.theme = 'rosegold';
     stopStoryTour();
     saveConfig(config);
     applyConfigToUI();
     scene.applyTheme('rosegold');
-    showToast('Switched back to Free Preview mode');
+    showToast(
+      config.lang === 'vi' ? 'Đã quay lại Bản Thử miễn phí' : 'Switched back to Free Preview mode'
+    );
   } else {
     openUpgradeModal();
   }
@@ -561,6 +772,7 @@ document.getElementById('btn-letter').addEventListener('click', () => {
   if (activeMemoryIndex >= 0) {
     memoryPanel.classList.add('hidden');
   }
+  syncVoiceUI();
   letterModal.classList.remove('hidden');
   soundscape.playMemoryChime();
 });
@@ -568,12 +780,13 @@ document.getElementById('btn-letter').addEventListener('click', () => {
 btnMusic.addEventListener('click', () => {
   const playing = soundscape.toggleAmbient();
   btnMusic.classList.toggle('active', playing);
-  musicLabel.textContent = playing ? 'Music' : 'Muted';
+  musicLabel.textContent = playing ? t('dockMusic') : t('dockMuted');
 });
 
 document.getElementById('btn-personalize').addEventListener('click', () => {
   stopStoryTour();
   renderMemoriesEditor();
+  syncVoiceUI();
   studioBackdrop.classList.remove('hidden');
 });
 
@@ -583,6 +796,33 @@ btnTour.addEventListener('click', () => {
     closeMemoryPanel();
   } else {
     startStoryTour();
+  }
+});
+
+// Voice player inside Love Letter modal
+let wasAmbientPlaying = false;
+letterVoicePlayBtn.addEventListener('click', () => {
+  if (!config.voiceNoteData) return;
+  if (letterVoiceAudio.paused) {
+    wasAmbientPlaying = soundscape.isPlaying;
+    if (wasAmbientPlaying) {
+      soundscape.stopAmbient();
+      btnMusic.classList.remove('active');
+      musicLabel.textContent = t('dockMuted');
+    }
+    letterVoiceAudio.play();
+    letterVoicePlayBtn.textContent = t('voicePause');
+  } else {
+    letterVoiceAudio.pause();
+    letterVoicePlayBtn.textContent = t('voicePlay');
+  }
+});
+letterVoiceAudio.addEventListener('ended', () => {
+  letterVoicePlayBtn.textContent = t('voicePlay');
+  if (wasAmbientPlaying) {
+    soundscape.startAmbient();
+    btnMusic.classList.add('active');
+    musicLabel.textContent = t('dockMusic');
   }
 });
 
@@ -640,10 +880,14 @@ memoryPanel.addEventListener(
 
 // Modals close
 document.getElementById('letter-close-btn').addEventListener('click', () => {
+  letterVoiceAudio.pause();
   letterModal.classList.add('hidden');
 });
 letterModal.addEventListener('click', (e) => {
-  if (e.target === letterModal) letterModal.classList.add('hidden');
+  if (e.target === letterModal) {
+    letterVoiceAudio.pause();
+    letterModal.classList.add('hidden');
+  }
 });
 
 document.getElementById('upgrade-close-btn').addEventListener('click', () => {
@@ -665,11 +909,21 @@ document.getElementById('qr-close-btn').addEventListener('click', () => {
 qrModal.addEventListener('click', (e) => {
   if (e.target === qrModal) qrModal.classList.add('hidden');
 });
+document.getElementById('btn-download-qr-png').addEventListener('click', async () => {
+  const url = buildCompactQrUrl(config);
+  await downloadQrGiftCardPng({
+    coupleNames: config.coupleNames,
+    anniversaryTitle: config.anniversaryTitle,
+    eyebrow: t('qrEyebrow'),
+    url
+  });
+  showToast(config.lang === 'vi' ? 'Đã tải thiệp QR PNG!' : 'Printable QR Gift Card downloaded!');
+});
 document.getElementById('btn-copy-pro-link').addEventListener('click', async () => {
   const url = buildShareUrl(config);
   try {
     await navigator.clipboard.writeText(url);
-    showToast('Permanent keepsake link copied!');
+    showToast(config.lang === 'vi' ? 'Đã sao chép đường dẫn kỷ niệm!' : 'Keepsake link copied!');
   } catch {
     window.location.hash = url.split('#')[1] || '';
     showToast('Keepsake link updated in address bar!');
@@ -689,7 +943,7 @@ studioBackdrop.addEventListener('click', (e) => {
 
 document.querySelectorAll('.studio-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
-    document.querySelectorAll('.studio-tab').forEach((t) => t.classList.remove('active'));
+    document.querySelectorAll('.studio-tab').forEach((tEl) => tEl.classList.remove('active'));
     document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
     tab.classList.add('active');
     document.getElementById(`tab-${tab.dataset.tab}`).classList.add('active');
@@ -712,6 +966,22 @@ inputDate.addEventListener('input', (e) => {
   updateCounter();
   saveConfig(config);
 });
+inputPasscodePrompt.addEventListener('input', (e) => {
+  config.passcodePrompt = e.target.value;
+  saveConfig(config);
+});
+inputPasscodeAnswer.addEventListener('input', (e) => {
+  config.passcodeAnswer = e.target.value;
+  saveConfig(config);
+});
+document.getElementById('btn-passcode-pro').addEventListener('click', () => {
+  openUpgradeModal(
+    config.lang === 'vi'
+      ? 'Khóa hộp kỷ niệm bằng một câu hỏi bí mật lãng mạn chỉ hai bạn biết.'
+      : 'Lock your keepsake behind a romantic question only the two of you know the answer to.'
+  );
+});
+
 inputLetterGreeting.addEventListener('input', (e) => {
   config.letterGreeting = e.target.value;
   applyConfigToUI();
@@ -726,6 +996,15 @@ inputLetterSignoff.addEventListener('input', (e) => {
   config.letterSignoff = e.target.value;
   applyConfigToUI();
   saveConfig(config);
+});
+
+btnVoiceRecord.addEventListener('click', toggleVoiceRecording);
+btnVoiceClear.addEventListener('click', () => {
+  config.voiceNoteData = null;
+  config.voiceNoteDuration = 0;
+  saveConfig(config);
+  syncVoiceUI();
+  showToast(config.lang === 'vi' ? 'Đã xóa lời nhắn giọng nói' : 'Voice note removed');
 });
 
 document.querySelectorAll('.theme-chip').forEach((chip) => {
@@ -745,12 +1024,14 @@ document.querySelectorAll('.theme-chip').forEach((chip) => {
 document.getElementById('btn-qr-card').addEventListener('click', () => {
   if (!config.isPro) {
     openUpgradeModal(
-      'Generate a private permanent keepsake link and a printable luxury QR Gift Card to tuck inside flowers or an anniversary card.'
+      config.lang === 'vi'
+        ? 'Tạo thiệp QR quét được sang trọng (tải PNG hoặc in) để kẹp vào bó hoa hay hộp quà.'
+        : 'Generate a real scannable QR Gift Card (downloadable PNG or printable) to slip into flowers or an anniversary card.'
     );
     return;
   }
   studioBackdrop.classList.add('hidden');
-  renderQrGiftCard();
+  openQrGiftCardModal();
 });
 
 document.getElementById('btn-reset-defaults').addEventListener('click', () => {
@@ -761,7 +1042,7 @@ document.getElementById('btn-reset-defaults').addEventListener('click', () => {
   scene.updateMemories(config.memories);
   renderMemoriesEditor();
   updateCounter();
-  showToast('Restored default keepsake');
+  showToast(config.lang === 'vi' ? 'Đã đặt lại mặc định' : 'Restored default keepsake');
 });
 
 // Keyboard shortcuts
@@ -774,6 +1055,7 @@ window.addEventListener('keydown', (e) => {
     scene.launchWish();
     soundscape.playWishSparkle();
   } else if (e.code === 'Escape') {
+    letterVoiceAudio.pause();
     letterModal.classList.add('hidden');
     studioBackdrop.classList.add('hidden');
     upgradeModal.classList.add('hidden');

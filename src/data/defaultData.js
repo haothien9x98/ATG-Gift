@@ -53,10 +53,15 @@ export const FREE_CHAPTER_LIMIT = 2;
 
 export const DEFAULT_CONFIG = {
   isPro: false,
+  lang: 'en',
   coupleNames: 'Elena & Julian',
   anniversaryTitle: 'Happy Anniversary',
   startDate: '2022-06-14',
   theme: 'rosegold',
+  passcodePrompt: 'Where did we meet for our first coffee?',
+  passcodeAnswer: '',
+  voiceNoteData: null,
+  voiceNoteDuration: 0,
   letterGreeting: 'My Dearest,',
   letterBody:
     'Every orbit around the sun with you feels like discovering a brand new constellation. Thank you for the quiet Sunday mornings, the spontaneous detours, the laughter that makes time stand still, and the warmth you bring into every room.\n\nHere is to every memory we have already woven together—and to all the galaxies still waiting ahead of us.',
@@ -122,13 +127,29 @@ export const DEFAULT_CONFIG = {
 const STORAGE_KEY = 'celestial_keepsake_anniversary_v1';
 
 export function loadConfig() {
-  // 1. Check URL hash for shared config
+  // 1. Check URL hash for shared config (#gift= full or #g= compact QR payload)
   try {
     if (window.location.hash && window.location.hash.startsWith('#gift=')) {
       const encoded = window.location.hash.slice(6);
       const json = decodeURIComponent(escape(atob(encoded)));
-      const parsed = JSON.parse(json);
-      return mergeWithDefault(parsed);
+      return mergeWithDefault(JSON.parse(json));
+    }
+    if (window.location.hash && window.location.hash.startsWith('#g=')) {
+      const encoded = window.location.hash.slice(3);
+      const json = decodeURIComponent(escape(atob(encoded)));
+      const c = JSON.parse(json);
+      return mergeWithDefault({
+        lang: c.l || 'en',
+        coupleNames: c.n,
+        anniversaryTitle: c.t,
+        startDate: c.d,
+        theme: c.th,
+        passcodePrompt: c.pp || '',
+        passcodeAnswer: c.pa || '',
+        letterGreeting: c.lg,
+        letterBody: c.lb,
+        letterSignoff: c.ls
+      });
     }
   } catch {
     // Fallback gracefully if hash is malformed
@@ -168,12 +189,15 @@ export function resetConfig() {
 }
 
 export function buildShareUrl(config) {
-  // Strip base64 photos from URL to keep link compact and shareable
+  // Strip large base64 photos/audio from URL to keep link compact and scannable in QR codes
   const shareable = {
+    lang: config.lang || 'en',
     coupleNames: config.coupleNames,
     anniversaryTitle: config.anniversaryTitle,
     startDate: config.startDate,
     theme: config.theme,
+    passcodePrompt: config.passcodePrompt || '',
+    passcodeAnswer: config.passcodeAnswer || '',
     letterGreeting: config.letterGreeting,
     letterBody: config.letterBody,
     letterSignoff: config.letterSignoff,
@@ -190,6 +214,35 @@ export function buildShareUrl(config) {
   const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(shareable))));
   const base = window.location.origin + window.location.pathname;
   return `${base}#gift=${encoded}`;
+}
+
+/**
+ * Compact URL specifically sized for fast, reliable phone-camera QR scanning.
+ */
+export function buildCompactQrUrl(config) {
+  const compact = {
+    l: config.lang || 'en',
+    n: config.coupleNames,
+    t: config.anniversaryTitle,
+    d: config.startDate,
+    th: config.theme
+  };
+  if (config.passcodeAnswer && config.passcodeAnswer.trim()) {
+    compact.pp = config.passcodePrompt || '';
+    compact.pa = config.passcodeAnswer.trim();
+  }
+  if (config.letterGreeting !== DEFAULT_CONFIG.letterGreeting) compact.lg = config.letterGreeting;
+  if (config.letterBody !== DEFAULT_CONFIG.letterBody) {
+    compact.lb = config.letterBody.slice(0, 320);
+  }
+  if (config.letterSignoff !== DEFAULT_CONFIG.letterSignoff) compact.ls = config.letterSignoff;
+
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(compact))));
+  const base =
+    window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
+      ? 'https://haothien9x98.github.io/ATG-Gift/'
+      : window.location.origin + window.location.pathname;
+  return `${base}#g=${encoded}`;
 }
 
 function mergeWithDefault(partial) {
