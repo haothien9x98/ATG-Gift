@@ -70,7 +70,17 @@ body.theme-daylight .cinema-watermark {
 }
 
 body.theme-daylight .intro-overlay {
-  background: radial-gradient(circle at center, rgba(255, 248, 242, 0.3) 0%, rgba(168, 216, 255, 0.72) 100%);
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 250, 246, 0.45) 0%,
+    rgba(255, 250, 246, 0) 32%,
+    rgba(255, 250, 246, 0) 64%,
+    rgba(255, 248, 242, 0.6) 100%
+  );
+}
+
+body.theme-daylight .intro-header-float {
+  text-shadow: 0 2px 16px rgba(255, 255, 255, 0.9);
 }
 
 body.theme-daylight .intro-title {
@@ -179,31 +189,41 @@ body {
    MOBILE-FIRST BASE STYLES
    ================================ */
 
-/* Intro Overlay */
+/* Intro Overlay (Open-center framing so the 3D Gift Box shines & is directly tappable) */
 .intro-overlay {
   position: fixed;
   inset: 0;
   z-index: 30;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: calc(20px + var(--safe-top)) calc(18px + var(--safe-right))
-    calc(20px + var(--safe-bottom)) calc(18px + var(--safe-left));
-  background: radial-gradient(circle at center, rgba(16, 8, 28, 0.35) 0%, rgba(7, 4, 14, 0.82) 100%);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: opacity 0.85s ease, visibility 0.85s ease;
+  justify-content: space-between;
+  padding: calc(24px + var(--safe-top)) calc(18px + var(--safe-right))
+    calc(28px + var(--safe-bottom)) calc(18px + var(--safe-left));
+  background: linear-gradient(
+    to bottom,
+    rgba(7, 4, 14, 0.56) 0%,
+    rgba(7, 4, 14, 0.04) 32%,
+    rgba(7, 4, 14, 0.04) 64%,
+    rgba(7, 4, 14, 0.72) 100%
+  );
+  pointer-events: none;
+  transition: opacity 0.8s ease, visibility 0.8s ease;
 }
 
-.intro-card {
-  max-width: 440px;
-  width: 100%;
+.intro-header-float {
   text-align: center;
-  padding: 36px 24px 30px;
-  border-radius: 24px;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  max-width: 520px;
+  width: 100%;
+  pointer-events: auto;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65);
+}
+
+.intro-footer-float {
+  text-align: center;
+  max-width: 400px;
+  width: 100%;
+  pointer-events: auto;
 }
 
 .intro-eyebrow {

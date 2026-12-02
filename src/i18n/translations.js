@@ -2,7 +2,7 @@ export const TRANSLATIONS = {
   en: {
     introEyebrow: 'A 3D Celestial Keepsake',
     openKeepsake: 'Open Your Keepsake',
-    introHint: 'Swipe to orbit · Pinch to zoom · Tap memories',
+    introHint: 'Tap the 3D gift box to unbox your surprise',
     passcodeLabel: 'Secret Passcode Required',
     passcodePlaceholder: 'Type your answer…',
     passcodeUnlock: 'Unlock Keepsake',
@@ -120,7 +120,7 @@ export const TRANSLATIONS = {
   vi: {
     introEyebrow: 'Hộp Kỷ Niệm 3D Vũ Trụ',
     openKeepsake: 'Mở Hộp Kỷ Niệm',
-    introHint: 'Vuốt để xoay · Chụm để phóng to · Chạm vào ảnh kỷ niệm',
+    introHint: 'Chạm vào hộp quà 3D để mở bất ngờ bên trong',
     passcodeLabel: 'Mật Mã Bí Mật Của Hai Đứa',
     passcodePlaceholder: 'Nhập câu trả lời…',
     passcodeUnlock: 'Mở Khóa Kỷ Niệm',

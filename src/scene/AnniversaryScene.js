@@ -25,6 +25,8 @@ export class AnniversaryScene {
     this.lanterns = [];
     this.fireworks = [];
     this.isDisposed = false;
+    this.unboxState = 'closed'; // 'closed' | 'opening' | 'opened'
+    this.unboxProgress = 0;
 
     this.initRenderer();
     this.initScene();
@@ -34,16 +36,21 @@ export class AnniversaryScene {
     this.initPedestal();
     this.initCenterpieceHeart();
     this.initAdditionalCenterpieces();
+    this.initGiftBox();
     this.initOrreryRings();
     this.initWorldEffects();
     this.buildMemoryConstellation(config.memories);
     this.setCenterpiece(config.centerpiece || 'heart');
+    this.prepareClosedGiftState();
     this.initControls();
     this.bindEvents();
 
-    // Start wide for intro reveal
-    this.camera.position.set(0, 6.5, 22);
-    this.controls.target.set(0, 0.8, 0);
+    // Frame the 3D Gift Box cleanly at the center on arrival
+    const arrivalPos = this.isMobileViewport()
+      ? new THREE.Vector3(0, 3.2, 11.8)
+      : new THREE.Vector3(0, 2.8, 9.6);
+    this.camera.position.copy(arrivalPos);
+    this.controls.target.set(0, 0.5, 0);
     this.controls.update();
 
     this.animate();
@@ -780,6 +787,159 @@ export class AnniversaryScene {
     this.locketGroup.add(this.locketGem);
   }
 
+  initGiftBox() {
+    // Sculpted 3D Unfolding Explosion Gift Box (4 hinged walls + ribboned lid + 3D bow)
+    this.giftBoxGroup = new THREE.Group();
+    this.giftBoxGroup.position.set(0, 0.35, 0);
+    this.scene.add(this.giftBoxGroup);
+
+    this.giftBoxMat = new THREE.MeshPhysicalMaterial({
+      color: 0x3b1236,
+      emissive: 0x24071f,
+      emissiveIntensity: 0.45,
+      roughness: 0.28,
+      metalness: 0.18,
+      clearcoat: 0.85,
+      transparent: true,
+      opacity: 1
+    });
+
+    this.giftRibbonMat = new THREE.MeshPhysicalMaterial({
+      color: this.theme.ringColor,
+      emissive: this.theme.ringColor,
+      emissiveIntensity: 0.35,
+      metalness: 0.9,
+      roughness: 0.18,
+      clearcoat: 1.0,
+      transparent: true,
+      opacity: 1
+    });
+
+    const size = 2.45;
+    const half = size / 2;
+    const wallThick = 0.09;
+
+    // Base floor of the gift box
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(size, wallThick, size),
+      this.giftBoxMat
+    );
+    floor.position.y = -half;
+    floor.userData = { isGiftBox: true };
+    this.giftBoxGroup.add(floor);
+
+    // Helper to build a hinged wall that unfolds outward 90 deg like a pop-up 3D card
+    this.giftWalls = [];
+    const wallSpecs = [
+      { pos: [0, -half, half], axis: 'x', dir: 1, w: size, d: wallThick, ribW: 0.34, ribD: wallThick + 0.03 },
+      { pos: [0, -half, -half], axis: 'x', dir: -1, w: size, d: wallThick, ribW: 0.34, ribD: wallThick + 0.03 },
+      { pos: [half, -half, 0], axis: 'z', dir: -1, w: wallThick, d: size, ribW: wallThick + 0.03, ribD: 0.34 },
+      { pos: [-half, -half, 0], axis: 'z', dir: 1, w: wallThick, d: size, ribW: wallThick + 0.03, ribD: 0.34 }
+    ];
+
+    wallSpecs.forEach((spec) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(...spec.pos);
+
+      const panel = new THREE.Mesh(
+        new THREE.BoxGeometry(spec.w, size, spec.d),
+        this.giftBoxMat
+      );
+      panel.position.y = half;
+      panel.userData = { isGiftBox: true };
+      pivot.add(panel);
+
+      const ribbon = new THREE.Mesh(
+        new THREE.BoxGeometry(spec.ribW, size + 0.02, spec.ribD),
+        this.giftRibbonMat
+      );
+      ribbon.position.y = half;
+      ribbon.userData = { isGiftBox: true };
+      pivot.add(ribbon);
+
+      this.giftBoxGroup.add(pivot);
+      this.giftWalls.push({ pivot, axis: spec.axis, dir: spec.dir });
+    });
+
+    // Lid + crossed silk ribbon + sculpted 3D bow
+    this.giftLidGroup = new THREE.Group();
+    this.giftLidGroup.position.set(0, half + 0.14, 0);
+    this.giftBoxGroup.add(this.giftLidGroup);
+
+    const lidCap = new THREE.Mesh(
+      new THREE.BoxGeometry(size + 0.18, 0.32, size + 0.18),
+      this.giftBoxMat
+    );
+    lidCap.userData = { isGiftBox: true };
+    this.giftLidGroup.add(lidCap);
+
+    const lidRib1 = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.35, size + 0.22),
+      this.giftRibbonMat
+    );
+    lidRib1.userData = { isGiftBox: true };
+    this.giftLidGroup.add(lidRib1);
+
+    const lidRib2 = new THREE.Mesh(
+      new THREE.BoxGeometry(size + 0.22, 0.35, 0.36),
+      this.giftRibbonMat
+    );
+    lidRib2.userData = { isGiftBox: true };
+    this.giftLidGroup.add(lidRib2);
+
+    // Sculpted 3D ribbon bow loops on top of lid
+    const bowLoopGeo = new THREE.TorusGeometry(0.42, 0.095, 16, 40);
+    for (let b = 0; b < 4; b++) {
+      const angle = (b / 4) * Math.PI * 2 + Math.PI / 4;
+      const loop = new THREE.Mesh(bowLoopGeo, this.giftRibbonMat);
+      loop.position.set(Math.cos(angle) * 0.3, 0.38, Math.sin(angle) * 0.3);
+      loop.rotation.set(0.55, -angle, 0.25);
+      loop.scale.set(1.1, 0.72, 0.8);
+      loop.userData = { isGiftBox: true };
+      this.giftLidGroup.add(loop);
+    }
+    const bowKnot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), this.giftRibbonMat);
+    bowKnot.position.y = 0.26;
+    bowKnot.userData = { isGiftBox: true };
+    this.giftLidGroup.add(bowKnot);
+  }
+
+  prepareClosedGiftState() {
+    this.unboxState = 'closed';
+    this.unboxProgress = 0;
+    this.giftBoxGroup.visible = true;
+    this.giftBoxGroup.scale.setScalar(1);
+    this.giftBoxMat.opacity = 1;
+    this.giftRibbonMat.opacity = 1;
+    this.giftLidGroup.position.set(0, 1.365, 0);
+    this.giftLidGroup.rotation.set(0, 0, 0);
+    this.giftWalls.forEach((w) => {
+      w.pivot.rotation.set(0, 0, 0);
+    });
+
+    // Tuck centerpiece, orrery & polaroids inside the gift box until unboxed
+    this.orreryGroup.scale.setScalar(0.001);
+    this.getAllCenterpieceGroups().forEach((g) => g.scale.setScalar(0.001));
+    this.memoryGroups.forEach((entry) => {
+      entry.group.scale.setScalar(0.001);
+      entry.group.position.set(0, 0.5, 0);
+    });
+    this.constellationLines.forEach((l) => {
+      l.visible = false;
+    });
+  }
+
+  getAllCenterpieceGroups() {
+    return [
+      this.heartGroup,
+      this.roseGroup,
+      this.ringsGroup,
+      this.ringboxGroup,
+      this.locketGroup,
+      this.planetsGroup
+    ].filter(Boolean);
+  }
+
   setCenterpiece(id) {
     this.activeCenterpiece = id || 'heart';
     this.heartGroup.visible = this.activeCenterpiece === 'heart';
@@ -1253,6 +1413,17 @@ export class AnniversaryScene {
       this.pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       this.raycaster.setFromCamera(this.pointer, this.camera);
 
+      // If Gift Box is still closed, tapping directly on the 3D Gift Box opens it!
+      if (this.unboxState === 'closed' && this.giftBoxGroup && this.giftBoxGroup.visible) {
+        const giftHits = this.raycaster.intersectObjects(this.giftBoxGroup.children, true);
+        if (giftHits.length > 0 && this.callbacks.onGiftBoxClick) {
+          this.callbacks.onGiftBoxClick();
+          return;
+        }
+      }
+
+      if (this.unboxState !== 'opened') return;
+
       const meshes = this.memoryGroups.map((m) => m.cardMesh);
       const hits = this.raycaster.intersectObjects(meshes, false);
       if (hits.length > 0) {
@@ -1271,10 +1442,23 @@ export class AnniversaryScene {
   }
 
   playIntroSweep() {
+    this.unboxState = 'opening';
+    this.unboxProgress = 0;
     const { pos, look } = this.getOverviewPose();
-    this.tweenCamera(pos, look, 2.1);
+    this.tweenCamera(pos, look, 2.2);
     this.launchWish();
-    setTimeout(() => this.launchWish(), 420);
+    setTimeout(() => this.launchWish(), 360);
+    setTimeout(() => this.launchWish(), 780);
+  }
+
+  replayGiftUnboxing() {
+    this.selectedMemoryIndex = -1;
+    this.controls.autoRotate = true;
+    this.prepareClosedGiftState();
+    const arrivalPos = this.isMobileViewport()
+      ? new THREE.Vector3(0, 3.2, 11.8)
+      : new THREE.Vector3(0, 2.8, 9.6);
+    this.tweenCamera(arrivalPos, new THREE.Vector3(0, 0.5, 0), 0.9);
   }
 
   focusOnMemory(index) {
@@ -1361,6 +1545,10 @@ export class AnniversaryScene {
     if (this.locketGemMat) {
       this.locketGemMat.color.setHex(theme.heartColor);
       this.locketGemMat.emissive.setHex(theme.heartEmissive);
+    }
+    if (this.giftRibbonMat) {
+      this.giftRibbonMat.color.setHex(theme.ringColor);
+      this.giftRibbonMat.emissive.setHex(theme.ringColor);
     }
     this.coreMaterial.color.setHex(theme.ringColor);
     this.heartAuraMaterial.color.setHex(theme.ringColor);
@@ -1575,10 +1763,69 @@ export class AnniversaryScene {
     this.starfield.rotation.y = elapsed * 0.014;
     this.galaxy.rotation.y = -elapsed * 0.045;
 
+    // --- 3D Unfolding Gift Box Choreography ---
+    if (this.unboxState === 'closed' && this.giftBoxGroup) {
+      // Inviting anticipation hover & subtle pulse
+      this.giftBoxGroup.position.y = 0.35 + Math.sin(elapsed * 1.9) * 0.16;
+      this.giftBoxGroup.rotation.y = elapsed * 0.32;
+      const bounce = 1 + Math.pow(Math.sin(elapsed * 2.4), 10) * 0.04;
+      this.giftBoxGroup.scale.setScalar(bounce);
+    } else if (this.unboxState === 'opening' && this.giftBoxGroup) {
+      this.unboxProgress = Math.min(1, this.unboxProgress + dt * 0.52);
+      const p = this.unboxProgress;
+      const easeOut = 1 - Math.pow(1 - p, 3);
+
+      // 1. Lid lifts & spins away (0 -> 0.45)
+      const lidT = Math.min(1, p / 0.45);
+      this.giftLidGroup.position.y = 1.365 + lidT * 4.8;
+      this.giftLidGroup.rotation.y = lidT * 1.9;
+      this.giftLidGroup.rotation.x = -lidT * 0.55;
+
+      // 2. All 4 gift box walls fold outward 90 deg like a pop-up 3D explosion card (0.12 -> 0.62)
+      const wallT = Math.max(0, Math.min(1, (p - 0.12) / 0.5));
+      const wallEase = 1 - Math.pow(1 - wallT, 3);
+      this.giftWalls.forEach((w) => {
+        w.pivot.rotation[w.axis] = w.dir * wallEase * (Math.PI / 2);
+      });
+
+      // 3. Box gently fades out once unfolded (0.62 -> 1.0)
+      const fadeT = Math.max(0, (p - 0.62) / 0.38);
+      this.giftBoxMat.opacity = Math.max(0, 1 - fadeT);
+      this.giftRibbonMat.opacity = Math.max(0, 1 - fadeT);
+
+      // 4. Centerpiece & Orrery rise dramatically from inside the box (0.22 -> 0.85)
+      const riseT = Math.max(0, Math.min(1, (p - 0.22) / 0.63));
+      const riseEase = 1 - Math.pow(1 - riseT, 3);
+      this.orreryGroup.scale.setScalar(Math.max(0.001, riseEase));
+      this.getAllCenterpieceGroups().forEach((g) => {
+        g.scale.setScalar(Math.max(0.001, riseEase));
+      });
+
+      // 5. All 6 Memory Polaroids bloom radially outward into constellation orbit (0.3 -> 1.0)
+      const memT = Math.max(0, Math.min(1, (p - 0.3) / 0.7));
+      const memEase = 1 - Math.pow(1 - memT, 3);
+      this.memoryGroups.forEach((entry) => {
+        entry.group.scale.setScalar(Math.max(0.001, memEase));
+        entry.group.position.lerpVectors(new THREE.Vector3(0, 0.5, 0), entry.basePos, memEase);
+      });
+
+      if (p >= 1) {
+        this.unboxState = 'opened';
+        this.giftBoxGroup.visible = false;
+        this.orreryGroup.scale.setScalar(1);
+        this.getAllCenterpieceGroups().forEach((g) => g.scale.setScalar(1));
+        this.constellationLines.forEach((l) => {
+          l.visible = true;
+        });
+      }
+    }
+
     // Heart floating + heartbeat pulse
     const centerY = 1.15 + Math.sin(elapsed * 1.1) * 0.14;
-    const beat = 1 + Math.pow(Math.sin(elapsed * 2.1), 8) * 0.055;
-    this.heartGroup.scale.setScalar(beat);
+    if (this.unboxState === 'opened') {
+      const beat = 1 + Math.pow(Math.sin(elapsed * 2.1), 8) * 0.055;
+      this.heartGroup.scale.setScalar(beat);
+    }
     this.heartGroup.position.y = centerY;
     this.heartMesh.rotation.y = elapsed * 0.32;
     this.heartCore.rotation.y = -elapsed * 0.7;
@@ -1634,23 +1881,25 @@ export class AnniversaryScene {
       r.group.rotation.y += dt * r.speed;
     });
 
-    // Memory Polaroids gentle hover & float
-    this.memoryGroups.forEach((entry, i) => {
-      const floatY = Math.sin(elapsed * 0.9 + entry.phase) * 0.14;
-      entry.group.position.y = entry.basePos.y + floatY;
+    // Memory Polaroids gentle hover & float (once unboxed)
+    if (this.unboxState === 'opened') {
+      this.memoryGroups.forEach((entry, i) => {
+        const floatY = Math.sin(elapsed * 0.9 + entry.phase) * 0.14;
+        entry.group.position.y = entry.basePos.y + floatY;
 
-      const isActive = i === this.hoveredCard || i === this.selectedMemoryIndex;
-      const targetScale = isActive ? 1.12 : 1.0;
-      entry.group.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1);
-      entry.glowFrame.material.opacity +=
-        ((isActive ? 0.52 : 0.15) - entry.glowFrame.material.opacity) * 0.1;
+        const isActive = i === this.hoveredCard || i === this.selectedMemoryIndex;
+        const targetScale = isActive ? 1.12 : 1.0;
+        entry.group.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1);
+        entry.glowFrame.material.opacity +=
+          ((isActive ? 0.52 : 0.15) - entry.glowFrame.material.opacity) * 0.1;
 
-      // Keep line attached to floating card
-      const posAttr = this.constellationLines[i].geometry.attributes.position;
-      posAttr.setXYZ(0, 0, this.heartGroup.position.y, 0);
-      posAttr.setXYZ(1, entry.group.position.x, entry.group.position.y, entry.group.position.z);
-      posAttr.needsUpdate = true;
-    });
+        // Keep line attached to floating card
+        const posAttr = this.constellationLines[i].geometry.attributes.position;
+        posAttr.setXYZ(0, 0, this.heartGroup.position.y, 0);
+        posAttr.setXYZ(1, entry.group.position.x, entry.group.position.y, entry.group.position.z);
+        posAttr.needsUpdate = true;
+      });
+    }
 
     // Update sky lanterns
     for (let i = this.lanterns.length - 1; i >= 0; i--) {

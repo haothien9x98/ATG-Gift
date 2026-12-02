@@ -176,6 +176,11 @@ const scene = new AnniversaryScene(canvas, config, {
     stopStoryTour();
     openMemoryPanel(index);
     soundscape.playMemoryChime();
+  },
+  onGiftBoxClick: () => {
+    if (!introOverlay.classList.contains('hidden')) {
+      attemptOpenKeepsake();
+    }
   }
 });
 
