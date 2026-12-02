@@ -33,9 +33,11 @@ export class AnniversaryScene {
     this.initGalaxyRibbon();
     this.initPedestal();
     this.initCenterpieceHeart();
+    this.initAdditionalCenterpieces();
     this.initOrreryRings();
     this.initWorldEffects();
     this.buildMemoryConstellation(config.memories);
+    this.setCenterpiece(config.centerpiece || 'heart');
     this.initControls();
     this.bindEvents();
 
@@ -400,6 +402,247 @@ export class AnniversaryScene {
     });
     this.heartAura = new THREE.Points(auraGeo, this.heartAuraMaterial);
     this.heartGroup.add(this.heartAura);
+  }
+
+  initAdditionalCenterpieces() {
+    // --- Model 2: Enchanted Glass Rose Dome ---
+    this.roseGroup = new THREE.Group();
+    this.roseGroup.position.set(0, 1.15, 0);
+    this.scene.add(this.roseGroup);
+
+    // Sculpted blooming 3D rose (Fibonacci spiral petals)
+    this.roseFlower = new THREE.Group();
+    this.roseFlower.position.y = -0.35;
+    this.roseGroup.add(this.roseFlower);
+
+    const petalShape = new THREE.Shape();
+    petalShape.moveTo(0, 0);
+    petalShape.bezierCurveTo(0.24, 0.14, 0.34, 0.56, 0, 0.72);
+    petalShape.bezierCurveTo(-0.34, 0.56, -0.24, 0.14, 0, 0);
+
+    const petalGeo = new THREE.ShapeGeometry(petalShape, 14);
+    this.rosePetalMat = new THREE.MeshPhysicalMaterial({
+      color: this.theme.heartColor,
+      emissive: this.theme.heartEmissive,
+      emissiveIntensity: 0.72,
+      roughness: 0.28,
+      metalness: 0.08,
+      clearcoat: 0.55,
+      side: THREE.DoubleSide
+    });
+
+    const goldenAngle = 2.3999632;
+    for (let i = 0; i < 24; i++) {
+      const layer = i / 24;
+      const petal = new THREE.Mesh(petalGeo, this.rosePetalMat);
+      const angle = i * goldenAngle;
+      const radius = 0.06 + layer * 0.28;
+      petal.position.set(
+        Math.cos(angle) * radius,
+        0.52 - layer * 0.16,
+        Math.sin(angle) * radius
+      );
+      petal.rotation.y = -angle + Math.PI / 2;
+      petal.rotation.x = 0.22 + layer * 0.85;
+      const s = 0.55 + layer * 0.65;
+      petal.scale.set(s, s, s);
+      this.roseFlower.add(petal);
+    }
+
+    // Stem & 2 leaves
+    const stemMat = new THREE.MeshStandardMaterial({
+      color: 0x2d6a4f,
+      emissive: 0x0b2e1e,
+      roughness: 0.45,
+      metalness: 0.1
+    });
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.55, 14), stemMat);
+    stem.position.y = -0.28;
+    this.roseFlower.add(stem);
+
+    const leafGeo = new THREE.ShapeGeometry(petalShape, 8);
+    const leaf1 = new THREE.Mesh(leafGeo, stemMat);
+    leaf1.position.set(0.04, -0.35, 0);
+    leaf1.rotation.set(0.5, 0.3, -1.05);
+    leaf1.scale.set(0.55, 0.72, 0.55);
+    this.roseFlower.add(leaf1);
+
+    const leaf2 = new THREE.Mesh(leafGeo, stemMat);
+    leaf2.position.set(-0.04, -0.58, 0.02);
+    leaf2.rotation.set(0.45, -0.4, 1.1);
+    leaf2.scale.set(0.48, 0.65, 0.48);
+    this.roseFlower.add(leaf2);
+
+    // Falling enchanted petal inside the glass dome
+    this.fallingRosePetal = new THREE.Mesh(petalGeo, this.rosePetalMat);
+    this.fallingRosePetal.scale.setScalar(0.45);
+    this.fallingRosePetal.position.set(0.55, 0.2, 0.25);
+    this.roseGroup.add(this.fallingRosePetal);
+
+    // Crystal glass cloche dome
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.06,
+      metalness: 0.05,
+      transmission: 0.82,
+      transparent: true,
+      opacity: 0.34,
+      ior: 1.45,
+      clearcoat: 1.0,
+      depthWrite: false
+    });
+    const domeBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.38, 1.38, 1.95, 48, 1, true),
+      glassMat
+    );
+    domeBody.position.y = -0.32;
+    this.roseGroup.add(domeBody);
+
+    const domeCap = new THREE.Mesh(
+      new THREE.SphereGeometry(1.38, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2),
+      glassMat
+    );
+    domeCap.position.y = 0.65;
+    this.roseGroup.add(domeCap);
+
+    // Gold cloche rim base
+    const clocheRim = new THREE.Mesh(
+      new THREE.TorusGeometry(1.4, 0.045, 16, 64),
+      new THREE.MeshStandardMaterial({
+        color: this.theme.ringColor,
+        metalness: 0.9,
+        roughness: 0.2
+      })
+    );
+    clocheRim.rotation.x = Math.PI / 2;
+    clocheRim.position.y = -1.29;
+    this.roseGroup.add(clocheRim);
+
+    // --- Model 3: Intertwined Infinity Promise Rings ---
+    this.ringsGroup = new THREE.Group();
+    this.ringsGroup.position.set(0, 1.15, 0);
+    this.scene.add(this.ringsGroup);
+
+    this.promiseRingMatA = new THREE.MeshPhysicalMaterial({
+      color: this.theme.ringColor,
+      emissive: this.theme.ringColor,
+      emissiveIntensity: 0.22,
+      metalness: 0.96,
+      roughness: 0.14,
+      clearcoat: 1.0
+    });
+    this.promiseRingMatB = new THREE.MeshPhysicalMaterial({
+      color: 0xf4f1fa,
+      emissive: this.theme.heartEmissive,
+      emissiveIntensity: 0.25,
+      metalness: 0.95,
+      roughness: 0.12,
+      clearcoat: 1.0
+    });
+
+    const bandGeo = new THREE.TorusGeometry(1.08, 0.145, 28, 96);
+
+    this.ringA = new THREE.Group();
+    this.ringA.position.set(-0.56, 0.05, 0);
+    this.ringA.rotation.set(0.32, 0.45, 0.25);
+    const bandA = new THREE.Mesh(bandGeo, this.promiseRingMatA);
+    this.ringA.add(bandA);
+
+    // Solitaire diamond crown on Ring A
+    const diamond = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.28, 0),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        emissive: 0xd8f3ff,
+        emissiveIntensity: 0.65,
+        metalness: 0.1,
+        roughness: 0.02,
+        clearcoat: 1.0,
+        iridescence: 1.0
+      })
+    );
+    diamond.position.set(0, 1.24, 0);
+    diamond.scale.set(1.05, 1.18, 1.05);
+    this.ringA.add(diamond);
+    this.ringsGroup.add(this.ringA);
+
+    this.ringB = new THREE.Group();
+    this.ringB.position.set(0.56, -0.05, 0);
+    this.ringB.rotation.set(-0.42, -0.55, -0.3);
+    const bandB = new THREE.Mesh(bandGeo, this.promiseRingMatB);
+    this.ringB.add(bandB);
+    this.ringsGroup.add(this.ringB);
+
+    // --- Model 4: Twin Celestial Planets (Long-Distance / Soulmate Worlds) ---
+    this.planetsGroup = new THREE.Group();
+    this.planetsGroup.position.set(0, 1.15, 0);
+    this.scene.add(this.planetsGroup);
+
+    this.planetAMat = new THREE.MeshPhysicalMaterial({
+      color: this.theme.heartColor,
+      emissive: this.theme.heartEmissive,
+      emissiveIntensity: 0.8,
+      roughness: 0.22,
+      metalness: 0.25,
+      clearcoat: 0.9,
+      iridescence: 0.65
+    });
+    this.planetA = new THREE.Group();
+    this.planetA.position.set(-1.15, 0.28, 0);
+    this.planetA.add(new THREE.Mesh(new THREE.SphereGeometry(0.68, 40, 40), this.planetAMat));
+    const saturnRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.04, 0.035, 14, 72),
+      this.promiseRingMatA
+    );
+    saturnRing.rotation.set(1.25, 0.25, 0.2);
+    this.planetA.add(saturnRing);
+    this.planetsGroup.add(this.planetA);
+
+    this.planetBMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe4f1ff,
+      emissive: this.theme.ringColor,
+      emissiveIntensity: 0.45,
+      roughness: 0.2,
+      metalness: 0.3,
+      clearcoat: 1.0
+    });
+    this.planetB = new THREE.Mesh(new THREE.SphereGeometry(0.5, 36, 36), this.planetBMat);
+    this.planetB.position.set(1.18, -0.24, 0.15);
+    this.planetsGroup.add(this.planetB);
+
+    // Luminous golden stardust bridge arcing between the two worlds
+    const bridgeCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-1.15, 0.28, 0),
+      new THREE.Vector3(0, 1.25, 0.35),
+      new THREE.Vector3(1.18, -0.24, 0.15)
+    );
+    const bridgePts = bridgeCurve.getPoints(64);
+    const bridgePositions = new Float32Array(bridgePts.length * 3);
+    bridgePts.forEach((pt, idx) => {
+      bridgePositions[idx * 3] = pt.x;
+      bridgePositions[idx * 3 + 1] = pt.y;
+      bridgePositions[idx * 3 + 2] = pt.z;
+    });
+    const bridgeGeo = new THREE.BufferGeometry();
+    bridgeGeo.setAttribute('position', new THREE.BufferAttribute(bridgePositions, 3));
+    this.planetBridgeMat = new THREE.PointsMaterial({
+      color: this.theme.ringColor,
+      size: 0.085,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    this.planetBridge = new THREE.Points(bridgeGeo, this.planetBridgeMat);
+    this.planetsGroup.add(this.planetBridge);
+  }
+
+  setCenterpiece(id) {
+    this.activeCenterpiece = id || 'heart';
+    this.heartGroup.visible = this.activeCenterpiece === 'heart';
+    if (this.roseGroup) this.roseGroup.visible = this.activeCenterpiece === 'rose';
+    if (this.ringsGroup) this.ringsGroup.visible = this.activeCenterpiece === 'rings';
+    if (this.planetsGroup) this.planetsGroup.visible = this.activeCenterpiece === 'planets';
   }
 
   initOrreryRings() {
@@ -852,6 +1095,21 @@ export class AnniversaryScene {
 
     this.heartMaterial.color.setHex(theme.heartColor);
     this.heartMaterial.emissive.setHex(theme.heartEmissive);
+    if (this.rosePetalMat) {
+      this.rosePetalMat.color.setHex(theme.heartColor);
+      this.rosePetalMat.emissive.setHex(theme.heartEmissive);
+    }
+    if (this.promiseRingMatA) {
+      this.promiseRingMatA.color.setHex(theme.ringColor);
+      this.promiseRingMatA.emissive.setHex(theme.ringColor);
+    }
+    if (this.planetAMat) {
+      this.planetAMat.color.setHex(theme.heartColor);
+      this.planetAMat.emissive.setHex(theme.heartEmissive);
+    }
+    if (this.planetBridgeMat) {
+      this.planetBridgeMat.color.setHex(theme.ringColor);
+    }
     this.coreMaterial.color.setHex(theme.ringColor);
     this.heartAuraMaterial.color.setHex(theme.ringColor);
     this.ringMaterial.color.setHex(theme.ringColor);
@@ -1055,13 +1313,41 @@ export class AnniversaryScene {
     this.galaxy.rotation.y = -elapsed * 0.045;
 
     // Heart floating + heartbeat pulse
+    const centerY = 1.15 + Math.sin(elapsed * 1.1) * 0.14;
     const beat = 1 + Math.pow(Math.sin(elapsed * 2.1), 8) * 0.055;
     this.heartGroup.scale.setScalar(beat);
-    this.heartGroup.position.y = 1.15 + Math.sin(elapsed * 1.1) * 0.14;
+    this.heartGroup.position.y = centerY;
     this.heartMesh.rotation.y = elapsed * 0.32;
     this.heartCore.rotation.y = -elapsed * 0.7;
     this.heartCore.rotation.x = elapsed * 0.45;
     this.heartAura.rotation.y = elapsed * 0.22;
+
+    // Rose Dome animation
+    if (this.roseGroup && this.roseGroup.visible) {
+      this.roseGroup.position.y = centerY;
+      this.roseFlower.rotation.y = elapsed * 0.25;
+      const fallCycle = (elapsed * 0.22) % 1;
+      this.fallingRosePetal.position.y = 0.25 - fallCycle * 1.35;
+      this.fallingRosePetal.position.x = 0.42 + Math.sin(elapsed * 1.6) * 0.24;
+      this.fallingRosePetal.position.z = 0.2 + Math.cos(elapsed * 1.3) * 0.22;
+      this.fallingRosePetal.rotation.set(elapsed * 0.8, elapsed * 1.1, Math.sin(elapsed) * 0.6);
+    }
+
+    // Intertwined Infinity Rings animation
+    if (this.ringsGroup && this.ringsGroup.visible) {
+      this.ringsGroup.position.y = centerY;
+      this.ringsGroup.rotation.y = elapsed * 0.34;
+      this.ringA.rotation.z = 0.25 + Math.sin(elapsed * 0.9) * 0.12;
+      this.ringB.rotation.z = -0.3 - Math.sin(elapsed * 0.9) * 0.12;
+    }
+
+    // Twin Celestial Planets animation
+    if (this.planetsGroup && this.planetsGroup.visible) {
+      this.planetsGroup.position.y = centerY;
+      this.planetsGroup.rotation.y = elapsed * 0.28;
+      this.planetA.rotation.y = elapsed * 0.45;
+      this.planetB.rotation.y = -elapsed * 0.55;
+    }
 
     // Orrery rings rotation
     this.orreryGroup.position.y = this.heartGroup.position.y;

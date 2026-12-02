@@ -1,6 +1,7 @@
 import './style.css';
 import {
   THEMES,
+  CENTERPIECES,
   FREE_CHAPTER_LIMIT,
   loadConfig,
   saveConfig,
@@ -19,6 +20,7 @@ let isTourRunning = false;
 let tourTimer = null;
 let previewTimer = null;
 let previewedTheme = null;
+let previewedCenterpiece = null;
 let isCinemaMode = false;
 let cinemaInterval = null;
 let capsulePeeked = false;
@@ -305,6 +307,9 @@ function applyConfigToUI() {
   document.querySelectorAll('.theme-chip').forEach((chip) => {
     chip.classList.toggle('active', chip.dataset.theme === config.theme);
   });
+  document.querySelectorAll('.model-chip').forEach((chip) => {
+    chip.classList.toggle('active', chip.dataset.centerpiece === (config.centerpiece || 'heart'));
+  });
 
   syncVoiceUI();
 
@@ -444,13 +449,18 @@ function unlockEternalEdition() {
   config.isPro = true;
   if (previewedTheme) {
     config.theme = previewedTheme;
-    clearTimeout(previewTimer);
-    previewBanner.classList.add('hidden');
     previewedTheme = null;
   }
+  if (previewedCenterpiece) {
+    config.centerpiece = previewedCenterpiece;
+    previewedCenterpiece = null;
+  }
+  clearTimeout(previewTimer);
+  previewBanner.classList.add('hidden');
   saveConfig(config);
   applyConfigToUI();
   scene.applyTheme(config.theme);
+  scene.setCenterpiece(config.centerpiece);
   upgradeModal.classList.add('hidden');
   renderMemoriesEditor();
 
@@ -491,6 +501,36 @@ function startThemePreview(themeId) {
       return;
     }
     previewBannerText.textContent = `Previewing ${theme.name} (${remaining}s)`;
+    previewTimer = setTimeout(tick, 1000);
+  };
+  previewTimer = setTimeout(tick, 1000);
+}
+
+function startCenterpiecePreview(cpId) {
+  const cp = CENTERPIECES[cpId];
+  if (!cp) return;
+  clearTimeout(previewTimer);
+  previewedCenterpiece = cpId;
+
+  scene.setCenterpiece(cpId);
+  studioBackdrop.classList.add('hidden');
+
+  let remaining = 5;
+  previewBannerText.textContent = `Previewing ${cp.name} (${remaining}s)`;
+  previewBanner.classList.remove('hidden');
+
+  const tick = () => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      previewBanner.classList.add('hidden');
+      if (!config.isPro) {
+        scene.setCenterpiece(config.centerpiece || 'heart');
+        previewedCenterpiece = null;
+        showToast('Returned to Crystal Heart · Unlock Eternal Keepsake to keep all 3D models');
+      }
+      return;
+    }
+    previewBannerText.textContent = `Previewing ${cp.name} (${remaining}s)`;
     previewTimer = setTimeout(tick, 1000);
   };
   previewTimer = setTimeout(tick, 1000);
@@ -1137,6 +1177,20 @@ document.querySelectorAll('.theme-chip').forEach((chip) => {
   });
 });
 
+document.querySelectorAll('.model-chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    const chosen = chip.dataset.centerpiece;
+    if (!config.isPro && chosen !== 'heart') {
+      startCenterpiecePreview(chosen);
+      return;
+    }
+    config.centerpiece = chosen;
+    applyConfigToUI();
+    scene.setCenterpiece(chosen);
+    saveConfig(config);
+  });
+});
+
 document.getElementById('btn-qr-card').addEventListener('click', () => {
   if (!config.isPro) {
     openUpgradeModal(
@@ -1155,6 +1209,7 @@ document.getElementById('btn-reset-defaults').addEventListener('click', () => {
   config = resetConfig();
   applyConfigToUI();
   scene.applyTheme(config.theme);
+  scene.setCenterpiece(config.centerpiece);
   scene.updateMemories(config.memories);
   renderMemoriesEditor();
   updateCounter();

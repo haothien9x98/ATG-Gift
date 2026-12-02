@@ -83,6 +83,13 @@ export const THEMES = {
   }
 };
 
+export const CENTERPIECES = {
+  heart: { id: 'heart', name: 'Crystal Heart', pro: false },
+  rose: { id: 'rose', name: 'Enchanted Rose Dome', pro: true },
+  rings: { id: 'rings', name: 'Infinity Rings', pro: true },
+  planets: { id: 'planets', name: 'Twin Planets', pro: true }
+};
+
 export const FREE_CHAPTER_LIMIT = 2;
 
 export const DEFAULT_CONFIG = {
@@ -92,6 +99,7 @@ export const DEFAULT_CONFIG = {
   anniversaryTitle: 'Happy Anniversary',
   startDate: '2022-06-14',
   theme: 'rosegold',
+  centerpiece: 'heart',
   passcodePrompt: 'Where did we meet for our first coffee?',
   passcodeAnswer: '',
   voiceNoteData: null,
@@ -181,6 +189,7 @@ export function loadConfig() {
         anniversaryTitle: c.t,
         startDate: c.d,
         theme: c.th,
+        centerpiece: c.cp || 'heart',
         passcodePrompt: c.pp || '',
         passcodeAnswer: c.pa || '',
         capsuleUnlockDate: c.cd || DEFAULT_CONFIG.capsuleUnlockDate,
@@ -235,6 +244,7 @@ export function buildShareUrl(config) {
     anniversaryTitle: config.anniversaryTitle,
     startDate: config.startDate,
     theme: config.theme,
+    centerpiece: config.centerpiece || 'heart',
     passcodePrompt: config.passcodePrompt || '',
     passcodeAnswer: config.passcodeAnswer || '',
     capsuleUnlockDate: config.capsuleUnlockDate || '',
@@ -266,7 +276,8 @@ export function buildCompactQrUrl(config) {
     n: config.coupleNames,
     t: config.anniversaryTitle,
     d: config.startDate,
-    th: config.theme
+    th: config.theme,
+    cp: config.centerpiece || 'heart'
   };
   if (config.passcodeAnswer && config.passcodeAnswer.trim()) {
     compact.pp = config.passcodePrompt || '';
@@ -293,6 +304,7 @@ function mergeWithDefault(partial) {
     ...base,
     ...partial,
     theme: THEMES[partial.theme] ? partial.theme : base.theme,
+    centerpiece: CENTERPIECES[partial.centerpiece] ? partial.centerpiece : base.centerpiece,
     memories:
       Array.isArray(partial.memories) && partial.memories.length > 0
         ? partial.memories.map((m, i) => ({
