@@ -51,6 +51,70 @@ body.theme-aurora {
   --glass-border: rgba(114, 239, 221, 0.26);
 }
 
+/* Bright Morning Sky Frosted-Light UI Theme */
+body.theme-daylight {
+  --accent: #d94873;
+  --accent-strong: #e05780;
+  --gold: #b87324;
+  --glass-bg: rgba(255, 252, 249, 0.76);
+  --glass-strong: rgba(255, 252, 249, 0.94);
+  --glass-border: rgba(184, 115, 36, 0.24);
+  --text-primary: #20152b;
+  --text-secondary: rgba(45, 31, 62, 0.74);
+  background: #9cd8ff;
+}
+
+body.theme-daylight .brand-block,
+body.theme-daylight .cinema-watermark {
+  text-shadow: 0 2px 14px rgba(255, 255, 255, 0.85);
+}
+
+body.theme-daylight .intro-overlay {
+  background: radial-gradient(circle at center, rgba(255, 248, 242, 0.3) 0%, rgba(168, 216, 255, 0.72) 100%);
+}
+
+body.theme-daylight .intro-title {
+  background: linear-gradient(135deg, #2b1838 10%, #c84b76 58%, #b87324 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+body.theme-daylight .letter-card,
+body.theme-daylight .upgrade-card {
+  background: linear-gradient(165deg, rgba(255, 253, 250, 0.97), rgba(250, 241, 236, 0.98));
+}
+
+body.theme-daylight .letter-body {
+  color: #2b1d36;
+}
+
+body.theme-daylight .field input[type='text'],
+body.theme-daylight .field input[type='date'],
+body.theme-daylight .field textarea,
+body.theme-daylight .passcode-input {
+  background: rgba(255, 255, 255, 0.86);
+  color: #20152b;
+}
+
+body.theme-daylight .dock-btn:active,
+body.theme-daylight .dock-btn.active,
+body.theme-daylight .lang-pill,
+body.theme-daylight .icon-btn,
+body.theme-daylight .ghost-btn,
+body.theme-daylight .model-chip,
+body.theme-daylight .theme-chip {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+body.theme-daylight .primary-cta,
+body.theme-daylight .primary-btn {
+  color: #ffffff;
+}
+
+body.theme-daylight .cinema-exit-hint {
+  color: rgba(32, 21, 43, 0.65);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -795,6 +859,11 @@ body {
 
 .swatch-aurora {
   background: linear-gradient(135deg, #56f5c0, #48bfe3, #7b2cbf);
+}
+
+.swatch-daylight {
+  background: linear-gradient(135deg, #74c0fc, #fff1e2, #ffadc6);
+  border: 1px solid rgba(184, 115, 36, 0.35);
 }
 
 .studio-note {

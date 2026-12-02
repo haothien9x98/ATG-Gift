@@ -80,6 +80,24 @@ export const THEMES = {
     particleC: 0x7400b8,
     cssClass: 'theme-aurora',
     worldEffect: 'aurora'
+  },
+  daylight: {
+    id: 'daylight',
+    name: 'Morning Sky',
+    isLight: true,
+    accent: '#e05780',
+    accentStrong: '#d94873',
+    gold: '#c2812e',
+    bgHex: 0x9cd8ff,
+    fogHex: 0xdff1ff,
+    heartColor: 0xf45b84,
+    heartEmissive: 0x7a1838,
+    ringColor: 0xe6b566,
+    particleA: 0xfff5d6,
+    particleB: 0xffd1dc,
+    particleC: 0xffffff,
+    cssClass: 'theme-daylight',
+    worldEffect: 'daylight'
   }
 };
 

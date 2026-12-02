@@ -1166,7 +1166,8 @@ btnVoiceClear.addEventListener('click', () => {
 document.querySelectorAll('.theme-chip').forEach((chip) => {
   chip.addEventListener('click', () => {
     const chosen = chip.dataset.theme;
-    if (!config.isPro && chosen !== 'rosegold') {
+    const isFreeTheme = chosen === 'rosegold' || chosen === 'daylight';
+    if (!config.isPro && !isFreeTheme) {
       startThemePreview(chosen);
       return;
     }

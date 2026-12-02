@@ -991,12 +991,115 @@ export class AnniversaryScene {
     this.auroraSnow = new THREE.Points(snowGeo, snowMat);
     this.auroraGroup.add(this.auroraSnow);
 
+    // --- 3. Morning Daylight Sky (Custom GLSL Sunlit Sky Dome + 3D Fluffy Clouds) ---
+    this.daylightGroup = new THREE.Group();
+    this.scene.add(this.daylightGroup);
+
+    const skyDomeGeo = new THREE.SphereGeometry(85, 36, 24);
+    const skyDomeMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uZenith: { value: new THREE.Color(0x2d7dd2) },
+        uMid: { value: new THREE.Color(0x6fb7f2) },
+        uHorizon: { value: new THREE.Color(0xf7d8c4) },
+        uSunDir: { value: new THREE.Vector3(0.35, 0.35, -0.85).normalize() }
+      },
+      vertexShader: `
+        varying vec3 vWorldDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldDir = normalize(wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vWorldDir;
+        uniform vec3 uZenith;
+        uniform vec3 uMid;
+        uniform vec3 uHorizon;
+        uniform vec3 uSunDir;
+
+        void main() {
+          float h = clamp(vWorldDir.y, -0.35, 1.0);
+          vec3 col = mix(uHorizon, uMid, smoothstep(-0.22, 0.18, h));
+          col = mix(col, uZenith, smoothstep(0.14, 0.65, h));
+
+          // Soft radiant morning sun halo
+          float sunDot = max(dot(normalize(vWorldDir), uSunDir), 0.0);
+          col += vec3(1.0, 0.9, 0.72) * pow(sunDot, 14.0) * 0.28;
+          col += vec3(1.0, 0.96, 0.88) * pow(sunDot, 120.0) * 0.45;
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false
+    });
+    this.daylightSkyDome = new THREE.Mesh(skyDomeGeo, skyDomeMat);
+    this.daylightGroup.add(this.daylightSkyDome);
+
+    // Warm morning sun directional light
+    this.sunLight = new THREE.DirectionalLight(0xfff5e4, 1.9);
+    this.sunLight.position.set(10, 14, 8);
+    this.daylightGroup.add(this.sunLight);
+
+    // Sculpted 3D fluffy clouds drifting gently across the morning sky
+    this.daylightClouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfff0f5,
+      emissiveIntensity: 0.12,
+      roughness: 0.88,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.94,
+      fog: false
+    });
+    const puffGeo = new THREE.SphereGeometry(1, 16, 14);
+
+    for (let i = 0; i < 16; i++) {
+      const cloud = new THREE.Group();
+      const angle = (i / 16) * Math.PI * 2;
+      const dist = 16 + (i % 3) * 5;
+      const y = -0.5 + (i % 4) * 2.1;
+      cloud.position.set(Math.cos(angle) * dist, y, Math.sin(angle) * dist);
+
+      const puffs = 4 + (i % 3);
+      for (let p = 0; p < puffs; p++) {
+        const puff = new THREE.Mesh(puffGeo, cloudMat);
+        const s = 1.0 + Math.random() * 1.1;
+        puff.scale.set(s * 1.4, s * 0.72, s);
+        puff.position.set((p - puffs / 2) * 1.35, Math.sin(p) * 0.32, (Math.random() - 0.5) * 0.7);
+        cloud.add(puff);
+      }
+      cloud.lookAt(0, y, 0);
+      this.daylightGroup.add(cloud);
+      this.daylightClouds.push({ group: cloud, angle, dist, baseY: y, speed: 0.015 + (i % 3) * 0.008 });
+    }
+
     this.updateWorldVisibility(this.theme.worldEffect);
   }
 
   updateWorldVisibility(worldEffect) {
+    const isDay = worldEffect === 'daylight';
     if (this.kyotoGroup) this.kyotoGroup.visible = worldEffect === 'kyoto';
     if (this.auroraGroup) this.auroraGroup.visible = worldEffect === 'aurora';
+    if (this.daylightGroup) this.daylightGroup.visible = isDay;
+    if (this.starfield) this.starfield.visible = !isDay;
+    if (this.galaxy) this.galaxy.visible = !isDay;
+    if (this.pedestal) {
+      this.pedestal.material.color.setHex(isDay ? 0xf5ece6 : 0x0f0b18);
+      this.pedestal.material.roughness = isDay ? 0.24 : 0.16;
+    }
+    if (this.ambientLight) {
+      this.ambientLight.intensity = isDay ? 1.25 : 0.65;
+    }
+    if (this.bloomPass) {
+      this.bloomPass.strength = isDay ? 0.08 : 0.62;
+    }
+    if (this.scene && this.scene.fog) {
+      this.scene.fog.density = isDay ? 0.002 : 0.022;
+    }
   }
 
   buildMemoryConstellation(memories) {
@@ -1455,6 +1558,17 @@ export class AnniversaryScene {
       }
       posAttr.needsUpdate = true;
       this.auroraSnow.rotation.y = elapsed * 0.03;
+    }
+
+    // Update Morning Daylight clouds gentle drift
+    if (this.daylightGroup && this.daylightGroup.visible) {
+      this.daylightClouds.forEach((c) => {
+        const a = c.angle + elapsed * c.speed;
+        c.group.position.x = Math.cos(a) * c.dist;
+        c.group.position.z = Math.sin(a) * c.dist;
+        c.group.position.y = c.baseY + Math.sin(elapsed * 0.5 + c.angle) * 0.22;
+        c.group.lookAt(0, c.group.position.y, 0);
+      });
     }
 
     // Gentle cosmos rotation
