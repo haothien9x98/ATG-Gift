@@ -71,6 +71,9 @@
           <button id="btn-cinema-mode" class="lang-pill cinema-pill" type="button" title="Clean 9:16 Reels / TikTok recording mode">
             ◎ <span data-i18n="cinemaBtn">Reels</span>
           </button>
+          <button id="btn-open-quiz" class="lang-pill cinema-pill" type="button" title="Play Couple Memory Quiz">
+            ♥ <span data-i18n="quizPill">Play Quiz</span>
+          </button>
         </div>
         <h2 id="hud-names" class="hud-names">Elena &amp; Julian</h2>
       </div>
@@ -333,6 +336,25 @@
               </div>
             </div>
 
+            <!-- Ambient Soundtrack Selector -->
+            <div class="field">
+              <span data-i18n="fieldMusicMood">Ambient Soundtrack</span>
+              <div class="mood-picker" id="mood-picker">
+                <button type="button" class="mood-chip active" data-mood="musicbox">
+                  <span>♪</span>
+                  <span data-i18n="moodBox">Music Box</span>
+                </button>
+                <button type="button" class="mood-chip" data-mood="piano">
+                  <span>♫</span>
+                  <span data-i18n="moodPiano">Warm Piano</span>
+                </button>
+                <button type="button" class="mood-chip" data-mood="harp">
+                  <span>✧</span>
+                  <span data-i18n="moodHarp">Sakura Harp</span>
+                </button>
+              </div>
+            </div>
+
             <!-- Secret Passcode Reveal Settings -->
             <div class="studio-section-box">
               <div class="studio-section-head">
@@ -403,6 +425,21 @@
               <label class="field">
                 <span data-i18n="capsuleMsgLabel">Message Sealed for the Future</span>
                 <textarea id="input-capsule-message" rows="3"></textarea>
+              </label>
+            </div>
+
+            <!-- Secret Quiz Reward Coupon Editor -->
+            <div class="studio-section-box">
+              <div class="studio-section-head">
+                <span data-i18n="couponSectionTitle">Secret Quiz Reward Coupon</span>
+              </div>
+              <label class="field">
+                <span data-i18n="couponTitleLabel">Reward Headline</span>
+                <input id="input-coupon-title" type="text" />
+              </label>
+              <label class="field">
+                <span data-i18n="couponNoteLabel">Sweet Fine Print</span>
+                <input id="input-coupon-note" type="text" />
               </label>
             </div>
           </div>
@@ -502,6 +539,60 @@
           <button id="btn-download-qr-png" class="primary-btn" data-i18n="qrDownloadPng">Download PNG</button>
           <button id="btn-copy-pro-link" class="ghost-btn" data-i18n="qrCopyLink">Copy Link</button>
           <button id="btn-print-qr" class="ghost-btn" data-i18n="qrPrint">Print</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sky Lantern Wish Jar Modal -->
+    <div id="wish-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wish-modal-title">
+      <div class="letter-card wish-card">
+        <button id="wish-close-btn" class="icon-btn modal-close" aria-label="Close wish jar">✕</button>
+        <div class="upgrade-badge" data-i18n="wishModalEyebrow">SKY LANTERN WISH JAR</div>
+        <h3 id="wish-modal-title" class="upgrade-title" data-i18n="wishModalTitle">Release a Wish Into the Sky</h3>
+
+        <form id="wish-form" class="wish-form">
+          <input
+            id="wish-input"
+            type="text"
+            maxlength="120"
+            placeholder="Write a wish for the two of us…"
+            autocomplete="off"
+          />
+          <button type="submit" class="primary-btn" data-i18n="wishReleaseBtn">Release Lantern ✧</button>
+        </form>
+
+        <div class="wish-jar-heading" data-i18n="wishJarTitle">Wishes Released Together</div>
+        <ul id="wish-jar-list" class="wish-jar-list"></ul>
+      </div>
+    </div>
+
+    <!-- Couple Memory Quiz & Secret Love Coupon Modal -->
+    <div id="quiz-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
+      <div class="letter-card quiz-card">
+        <button id="quiz-close-btn" class="icon-btn modal-close" aria-label="Close quiz">✕</button>
+        <div class="upgrade-badge" data-i18n="quizEyebrow">OUR MEMORY QUIZ</div>
+
+        <div id="quiz-play-view">
+          <h3 id="quiz-title" class="upgrade-title" data-i18n="quizTitle">Unlock Your Secret Love Coupon</h3>
+          <p class="upgrade-context" data-i18n="quizSub">
+            Answer 3 sweet questions to reveal a special keepsake reward.
+          </p>
+          <div id="quiz-progress" class="quiz-progress">1 / 3</div>
+          <div id="quiz-question" class="quiz-question"></div>
+          <div id="quiz-options" class="quiz-options"></div>
+        </div>
+
+        <div id="quiz-reward-view" class="hidden">
+          <div class="locked-pill" data-i18n="quizRewardBadge">SECRET REWARD UNLOCKED ♥</div>
+          <div class="coupon-ticket">
+            <div class="coupon-eyebrow" data-i18n="quizRewardTitle">Official Love Coupon</div>
+            <div id="coupon-title-display" class="coupon-headline"></div>
+            <div id="coupon-note-display" class="coupon-sub"></div>
+            <div id="coupon-names-display" class="coupon-names">Elena &amp; Julian</div>
+          </div>
+          <button id="btn-quiz-replay" type="button" class="ghost-btn full-width" data-i18n="quizReplay">
+            Play Again
+          </button>
         </div>
       </div>
     </div>

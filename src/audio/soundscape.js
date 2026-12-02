@@ -1,4 +1,4 @@
-// Procedural Web Audio API ambient music box & chimes (zero external audio dependencies)
+// Procedural Web Audio API multi-mood romantic soundscape (zero external audio dependencies)
 export class Soundscape {
   constructor() {
     this.ctx = null;
@@ -6,13 +6,57 @@ export class Soundscape {
     this.isPlaying = false;
     this.timerId = null;
     this.step = 0;
-    // Romantic Lydian / Major-9th music box arpeggio frequencies (Hz)
-    this.melody = [
-      523.25, 659.25, 783.99, 987.77, // C5 E5 G5 B5
-      880.0, 659.25, 783.99, 1046.5,  // A5 E5 G5 C6
-      587.33, 739.99, 880.0, 1174.66, // D5 F#5 A5 D6
-      987.77, 783.99, 659.25, 587.33  // B5 G5 E5 D5
-    ];
+    this.mood = 'musicbox';
+
+    this.tracks = {
+      musicbox: {
+        tempoMs: 920,
+        wave: 'sine',
+        overtoneRatio: 2,
+        melody: [
+          523.25, 659.25, 783.99, 987.77,
+          880.0, 659.25, 783.99, 1046.5,
+          587.33, 739.99, 880.0, 1174.66,
+          987.77, 783.99, 659.25, 587.33
+        ],
+        bass: [261.63, 220.0, 293.66, 196.0]
+      },
+      piano: {
+        tempoMs: 1350,
+        wave: 'triangle',
+        overtoneRatio: 1.5,
+        melody: [
+          392.0, 493.88, 587.33, 739.99,
+          659.25, 493.88, 587.33, 783.99,
+          440.0, 523.25, 659.25, 783.99,
+          587.33, 493.88, 392.0, 329.63
+        ],
+        bass: [196.0, 164.81, 220.0, 146.83]
+      },
+      harp: {
+        tempoMs: 780,
+        wave: 'sine',
+        overtoneRatio: 3,
+        // Serene Japanese Hirajoshi / Sakura pentatonic scale
+        melody: [
+          440.0, 493.88, 523.25, 659.25,
+          783.99, 659.25, 523.25, 493.88,
+          523.25, 659.25, 880.0, 783.99,
+          659.25, 523.25, 493.88, 440.0
+        ],
+        bass: [220.0, 174.61, 196.0, 164.81]
+      }
+    };
+  }
+
+  setMood(moodId) {
+    if (!this.tracks[moodId]) return;
+    this.mood = moodId;
+    this.step = 0;
+    if (this.isPlaying) {
+      this.stopAmbient();
+      this.startAmbient();
+    }
   }
 
   ensureContext() {
@@ -30,7 +74,7 @@ export class Soundscape {
     return true;
   }
 
-  playTone(freq, duration = 2.2, volume = 0.14, type = 'sine', delay = 0) {
+  playTone(freq, duration = 2.2, volume = 0.14, type = 'sine', delay = 0, overtoneRatio = 2) {
     if (!this.ensureContext()) return;
     const now = this.ctx.currentTime + delay;
 
@@ -43,14 +87,14 @@ export class Soundscape {
     osc.frequency.setValueAtTime(freq, now);
 
     overtone.type = 'triangle';
-    overtone.frequency.setValueAtTime(freq * 2, now);
+    overtone.frequency.setValueAtTime(freq * overtoneRatio, now);
 
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.exponentialRampToValueAtTime(volume, now + 0.03);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     overtoneGain.gain.setValueAtTime(0.0001, now);
-    overtoneGain.gain.exponentialRampToValueAtTime(volume * 0.18, now + 0.02);
+    overtoneGain.gain.exponentialRampToValueAtTime(volume * 0.16, now + 0.02);
     overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.55);
 
     osc.connect(gain);
@@ -70,16 +114,15 @@ export class Soundscape {
     this.isPlaying = true;
     const tick = () => {
       if (!this.isPlaying) return;
-      const note = this.melody[this.step % this.melody.length];
-      this.playTone(note, 2.8, 0.1, 'sine');
-      // Soft bass pad every 4 notes
+      const track = this.tracks[this.mood] || this.tracks.musicbox;
+      const note = track.melody[this.step % track.melody.length];
+      this.playTone(note, 2.8, 0.1, track.wave, 0, track.overtoneRatio);
       if (this.step % 4 === 0) {
-        const bassNotes = [261.63, 220.0, 293.66, 196.0];
-        const bass = bassNotes[Math.floor(this.step / 4) % bassNotes.length];
-        this.playTone(bass, 4.2, 0.06, 'sine');
+        const bass = track.bass[Math.floor(this.step / 4) % track.bass.length];
+        this.playTone(bass, 4.2, 0.06, 'sine', 0, 2);
       }
       this.step++;
-      this.timerId = setTimeout(tick, 920);
+      this.timerId = setTimeout(tick, track.tempoMs);
     };
     tick();
   }

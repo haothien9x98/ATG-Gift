@@ -120,6 +120,7 @@ export const DEFAULT_CONFIG = {
   startDate: '2022-06-14',
   theme: 'rosegold',
   centerpiece: 'heart',
+  musicMood: 'musicbox',
   passcodePrompt: 'Where did we meet for our first coffee?',
   passcodeAnswer: '',
   voiceNoteData: null,
@@ -127,6 +128,29 @@ export const DEFAULT_CONFIG = {
   capsuleUnlockDate: '2027-06-14',
   capsuleMessage:
     'If you are reading this, we just completed another unforgettable orbit around the sun together. Thank you for still being my favorite place in the universe.',
+  wishes: [
+    { text: 'Watch the northern lights together one winter night', date: 'Today' },
+    { text: 'Build a cozy home filled with morning coffee & laughter', date: 'Today' }
+  ],
+  couponTitle: '1 Romantic Candlelight Dinner & Unlimited Hugs',
+  couponNote: 'Redeemable anytime — no expiration date, forever valid.',
+  quiz: [
+    {
+      q: 'What makes our ordinary days feel extraordinary?',
+      options: ['Late-night talks & laughter', 'Spontaneous coffee dates', 'Just being side by side'],
+      answerIndex: 2
+    },
+    {
+      q: 'Where should our next dream adventure take us?',
+      options: ['Stargazing in the mountains', 'Kyoto during cherry blossoms', 'A coastal sunset road trip'],
+      answerIndex: 1
+    },
+    {
+      q: 'How long do I want to keep making memories with you?',
+      options: ['For a hundred seasons', 'Every orbit around the sun', 'Forever & beyond'],
+      answerIndex: 2
+    }
+  ],
   letterGreeting: 'My Dearest,',
   letterBody:
     'Every orbit around the sun with you feels like discovering a brand new constellation. Thank you for the quiet Sunday mornings, the spontaneous detours, the laughter that makes time stand still, and the warmth you bring into every room.\n\nHere is to every memory we have already woven together—and to all the galaxies still waiting ahead of us.',

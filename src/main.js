@@ -97,6 +97,25 @@ const cinemaOverlay = document.getElementById('cinema-overlay');
 const cinemaTitle = document.getElementById('cinema-title');
 const cinemaNames = document.getElementById('cinema-names');
 
+const wishModal = document.getElementById('wish-modal');
+const wishForm = document.getElementById('wish-form');
+const wishInput = document.getElementById('wish-input');
+const wishJarList = document.getElementById('wish-jar-list');
+
+const quizModal = document.getElementById('quiz-modal');
+const quizPlayView = document.getElementById('quiz-play-view');
+const quizRewardView = document.getElementById('quiz-reward-view');
+const quizProgress = document.getElementById('quiz-progress');
+const quizQuestion = document.getElementById('quiz-question');
+const quizOptions = document.getElementById('quiz-options');
+const couponTitleDisplay = document.getElementById('coupon-title-display');
+const couponNoteDisplay = document.getElementById('coupon-note-display');
+const couponNamesDisplay = document.getElementById('coupon-names-display');
+const inputCouponTitle = document.getElementById('input-coupon-title');
+const inputCouponNote = document.getElementById('input-coupon-note');
+
+let quizStep = 0;
+
 const studioBackdrop = document.getElementById('studio-backdrop');
 const inputNames = document.getElementById('input-names');
 const inputTitle = document.getElementById('input-title');
@@ -182,6 +201,7 @@ function applyLanguageToDOM() {
   });
 
   passcodeGuessInput.placeholder = t('passcodePlaceholder');
+  wishInput.placeholder = t('wishInputPlaceholder');
 
   const pillText = config.lang === 'vi' ? 'VI · en' : 'EN · vi';
   langToggleIntro.textContent = pillText;
@@ -301,7 +321,13 @@ function applyConfigToUI() {
   inputLetterSignoff.value = config.letterSignoff;
   inputCapsuleDate.value = config.capsuleUnlockDate || '';
   inputCapsuleMessage.value = config.capsuleMessage || '';
+  inputCouponTitle.value = config.couponTitle || '';
+  inputCouponNote.value = config.couponNote || '';
+  couponTitleDisplay.textContent = config.couponTitle || '';
+  couponNoteDisplay.textContent = config.couponNote || '';
+  couponNamesDisplay.textContent = config.coupleNames;
 
+  soundscape.setMood(config.musicMood || 'musicbox');
   updateTimeCapsuleView();
 
   document.querySelectorAll('.theme-chip').forEach((chip) => {
@@ -310,6 +336,11 @@ function applyConfigToUI() {
   document.querySelectorAll('.model-chip').forEach((chip) => {
     chip.classList.toggle('active', chip.dataset.centerpiece === (config.centerpiece || 'heart'));
   });
+  document.querySelectorAll('.mood-chip').forEach((chip) => {
+    chip.classList.toggle('active', chip.dataset.mood === (config.musicMood || 'musicbox'));
+  });
+
+  renderWishJar();
 
   syncVoiceUI();
 
@@ -407,6 +438,50 @@ function exitCinemaMode() {
   cinemaOverlay.classList.add('hidden');
   topHud.classList.remove('hidden');
   bottomDock.classList.remove('hidden');
+}
+
+function renderWishJar() {
+  const wishes = Array.isArray(config.wishes) ? config.wishes : [];
+  wishJarList.innerHTML = '';
+  wishes.forEach((w) => {
+    const li = document.createElement('li');
+    li.className = 'wish-jar-item';
+    li.innerHTML = `<span class="wish-jar-icon">✧</span><span>${escapeHtml(w.text)}</span>`;
+    wishJarList.appendChild(li);
+  });
+}
+
+function renderQuizStep() {
+  const list = Array.isArray(config.quiz) && config.quiz.length > 0 ? config.quiz : [];
+  if (quizStep >= list.length) {
+    quizPlayView.classList.add('hidden');
+    quizRewardView.classList.remove('hidden');
+    scene.launchWish();
+    setTimeout(() => scene.launchWish(), 320);
+    soundscape.playRevealChord();
+    return;
+  }
+
+  quizRewardView.classList.add('hidden');
+  quizPlayView.classList.remove('hidden');
+  const item = list[quizStep];
+  quizProgress.textContent = `${quizStep + 1} / ${list.length}`;
+  quizQuestion.textContent = item.q;
+  quizOptions.innerHTML = '';
+
+  item.options.forEach((optText) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'quiz-opt-btn';
+    btn.textContent = optText;
+    btn.addEventListener('click', () => {
+      soundscape.playMemoryChime();
+      scene.launchWish();
+      quizStep += 1;
+      renderQuizStep();
+    });
+    quizOptions.appendChild(btn);
+  });
 }
 
 function renderMemoryPanel(index) {
@@ -910,6 +985,52 @@ document.getElementById('btn-memories').addEventListener('click', () => {
 document.getElementById('btn-wish').addEventListener('click', () => {
   scene.launchWish();
   soundscape.playWishSparkle();
+  renderWishJar();
+  wishModal.classList.remove('hidden');
+});
+
+wishForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = wishInput.value.trim();
+  if (!text) return;
+  if (!Array.isArray(config.wishes)) config.wishes = [];
+  config.wishes.unshift({ text, date: new Date().toLocaleDateString() });
+  saveConfig(config);
+  wishInput.value = '';
+  renderWishJar();
+  wishModal.classList.add('hidden');
+  scene.launchWish();
+  setTimeout(() => scene.launchWish(), 320);
+  soundscape.playWishSparkle();
+  showToast(
+    config.lang === 'vi'
+      ? `✧ Đã thả đèn trời: "${text}"`
+      : `✧ Lantern released: "${text}"`
+  );
+});
+
+document.getElementById('wish-close-btn').addEventListener('click', () => {
+  wishModal.classList.add('hidden');
+});
+wishModal.addEventListener('click', (e) => {
+  if (e.target === wishModal) wishModal.classList.add('hidden');
+});
+
+document.getElementById('btn-open-quiz').addEventListener('click', () => {
+  stopStoryTour();
+  quizStep = 0;
+  renderQuizStep();
+  quizModal.classList.remove('hidden');
+});
+document.getElementById('quiz-close-btn').addEventListener('click', () => {
+  quizModal.classList.add('hidden');
+});
+quizModal.addEventListener('click', (e) => {
+  if (e.target === quizModal) quizModal.classList.add('hidden');
+});
+document.getElementById('btn-quiz-replay').addEventListener('click', () => {
+  quizStep = 0;
+  renderQuizStep();
 });
 
 document.getElementById('btn-letter').addEventListener('click', () => {
@@ -1153,6 +1274,30 @@ inputCapsuleMessage.addEventListener('input', (e) => {
   applyConfigToUI();
   saveConfig(config);
 });
+inputCouponTitle.addEventListener('input', (e) => {
+  config.couponTitle = e.target.value;
+  applyConfigToUI();
+  saveConfig(config);
+});
+inputCouponNote.addEventListener('input', (e) => {
+  config.couponNote = e.target.value;
+  applyConfigToUI();
+  saveConfig(config);
+});
+
+document.querySelectorAll('.mood-chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    config.musicMood = chip.dataset.mood;
+    soundscape.setMood(config.musicMood);
+    if (!soundscape.isPlaying) {
+      soundscape.startAmbient();
+      btnMusic.classList.add('active');
+      musicLabel.textContent = t('dockMusic');
+    }
+    applyConfigToUI();
+    saveConfig(config);
+  });
+});
 
 btnVoiceRecord.addEventListener('click', toggleVoiceRecording);
 btnVoiceClear.addEventListener('click', () => {
@@ -1236,6 +1381,8 @@ window.addEventListener('keydown', (e) => {
     studioBackdrop.classList.add('hidden');
     upgradeModal.classList.add('hidden');
     qrModal.classList.add('hidden');
+    wishModal.classList.add('hidden');
+    quizModal.classList.add('hidden');
     stopStoryTour();
     if (activeMemoryIndex >= 0) closeMemoryPanel();
   } else if (e.code === 'ArrowRight' && activeMemoryIndex >= 0) {
