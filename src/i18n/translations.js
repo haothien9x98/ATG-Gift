@@ -77,7 +77,18 @@ export const TRANSLATIONS = {
     qrCopyLink: 'Copy Link',
     qrDownloadPng: 'Download PNG',
     qrPrint: 'Print',
-    keepWorld: 'Keep This World ✦'
+    keepWorld: 'Keep This World ✦',
+    cinemaBtn: 'Reels',
+    cinemaHint: 'Tap anywhere to exit Reels Mode',
+    letterTabNow: 'Love Letter',
+    letterTabCapsule: 'Time Capsule',
+    capsuleBadge: 'SEALED FOR A FUTURE ANNIVERSARY',
+    capsuleUnlocksIn: 'Unlocks in',
+    capsulePreviewBtn: 'Peek Inside (Creator Preview)',
+    capsuleUnlockedBadge: 'TIME CAPSULE UNLOCKED ✦',
+    capsuleSectionTitle: 'Time-Capsule Future Letter',
+    capsuleDateLabel: 'Future Unlock Date',
+    capsuleMsgLabel: 'Message Sealed for the Future'
   },
   vi: {
     introEyebrow: 'Hộp Kỷ Niệm 3D Vũ Trụ',
@@ -157,6 +168,17 @@ export const TRANSLATIONS = {
     qrCopyLink: 'Sao Chép Link',
     qrDownloadPng: 'Tải Thiệp PNG',
     qrPrint: 'In Thiệp',
-    keepWorld: 'Giữ Vũ Trụ Này ✦'
+    keepWorld: 'Giữ Vũ Trụ Này ✦',
+    cinemaBtn: 'Quay Reels',
+    cinemaHint: 'Chạm bất kỳ đâu để thoát Chế Độ Quay Reels',
+    letterTabNow: 'Thư Hiện Tại',
+    letterTabCapsule: 'Thư Tương Lai',
+    capsuleBadge: 'NIÊM PHONG CHO KỶ NIỆM TƯƠNG LAI',
+    capsuleUnlocksIn: 'Mở khóa sau',
+    capsulePreviewBtn: 'Xem Trước (Người Tạo)',
+    capsuleUnlockedBadge: 'ĐÃ MỞ KHÓA THƯ TƯƠNG LAI ✦',
+    capsuleSectionTitle: 'Thư Gửi Tương Lai (Time Capsule)',
+    capsuleDateLabel: 'Ngày Mở Khóa Tương Lai',
+    capsuleMsgLabel: 'Lời Nhắn Niêm Phong Cho Tương Lai'
   }
 };

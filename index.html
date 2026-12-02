@@ -68,6 +68,9 @@
           <button id="lang-toggle-hud" class="lang-pill" type="button" aria-label="Switch language">
             EN · VI
           </button>
+          <button id="btn-cinema-mode" class="lang-pill cinema-pill" type="button" title="Clean 9:16 Reels / TikTok recording mode">
+            ◎ <span data-i18n="cinemaBtn">Reels</span>
+          </button>
         </div>
         <h2 id="hud-names" class="hud-names">Elena &amp; Julian</h2>
       </div>
@@ -162,29 +165,67 @@
       </button>
     </nav>
 
-    <!-- Love Letter Modal -->
+    <!-- Love Letter & Time Capsule Modal -->
     <div id="letter-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="letter-greeting-display">
       <div class="letter-card">
         <button id="letter-close-btn" class="icon-btn modal-close" aria-label="Close letter">✕</button>
         <div class="wax-seal" aria-hidden="true">♥</div>
         <div id="letter-date-badge" class="letter-date-badge">ANNIVERSARY KEEPSAKE</div>
 
-        <!-- Optional Personal Voice Note Player -->
-        <div id="letter-voice-box" class="letter-voice-box hidden">
-          <div class="voice-meta" data-i18n="voiceCardLabel">PERSONAL VOICE MESSAGE</div>
-          <div class="voice-controls-row">
-            <button id="letter-voice-play-btn" class="primary-btn voice-play-btn" type="button">
-              ▶ Play Voice Note
-            </button>
-            <span id="letter-voice-duration" class="voice-dur">0:00</span>
-          </div>
-          <audio id="letter-voice-audio" preload="metadata"></audio>
+        <!-- Tabs: Love Letter vs Time Capsule -->
+        <div class="letter-mode-tabs" role="tablist">
+          <button type="button" class="letter-mode-tab active" data-letter-tab="now" data-i18n="letterTabNow">
+            Love Letter
+          </button>
+          <button type="button" class="letter-mode-tab" data-letter-tab="capsule" data-i18n="letterTabCapsule">
+            Time Capsule
+          </button>
         </div>
 
-        <h3 id="letter-greeting-display" class="letter-greeting">My Dearest,</h3>
-        <div id="letter-body-display" class="letter-body"></div>
-        <div id="letter-signoff-display" class="letter-signoff"></div>
+        <!-- Pane A: Current Love Letter + Voice Note -->
+        <div id="letter-pane-now">
+          <div id="letter-voice-box" class="letter-voice-box hidden">
+            <div class="voice-meta" data-i18n="voiceCardLabel">PERSONAL VOICE MESSAGE</div>
+            <div class="voice-controls-row">
+              <button id="letter-voice-play-btn" class="primary-btn voice-play-btn" type="button">
+                ▶ Play Voice Note
+              </button>
+              <span id="letter-voice-duration" class="voice-dur">0:00</span>
+            </div>
+            <audio id="letter-voice-audio" preload="metadata"></audio>
+          </div>
+
+          <h3 id="letter-greeting-display" class="letter-greeting">My Dearest,</h3>
+          <div id="letter-body-display" class="letter-body"></div>
+          <div id="letter-signoff-display" class="letter-signoff"></div>
+        </div>
+
+        <!-- Pane B: Time-Capsule Future Letter -->
+        <div id="letter-pane-capsule" class="hidden">
+          <div id="capsule-sealed-view" class="capsule-sealed-box">
+            <div class="locked-pill" data-i18n="capsuleBadge">SEALED FOR A FUTURE ANNIVERSARY</div>
+            <div id="capsule-target-date" class="capsule-target-date">June 14, 2027</div>
+            <div class="capsule-countdown-label" data-i18n="capsuleUnlocksIn">Unlocks in</div>
+            <div id="capsule-countdown-value" class="capsule-countdown-value">365d · 00h · 00m</div>
+            <button id="btn-capsule-peek" type="button" class="ghost-btn" data-i18n="capsulePreviewBtn">
+              Peek Inside (Creator Preview)
+            </button>
+          </div>
+          <div id="capsule-open-view" class="hidden">
+            <div class="locked-pill" data-i18n="capsuleUnlockedBadge">TIME CAPSULE UNLOCKED ✦</div>
+            <div id="capsule-body-display" class="letter-body"></div>
+          </div>
+        </div>
       </div>
+    </div>
+
+    <!-- Clean 9:16 Reels / TikTok Cinema Watermark Overlay -->
+    <div id="cinema-overlay" class="cinema-overlay hidden">
+      <div class="cinema-watermark">
+        <div id="cinema-title" class="cinema-wm-title">Happy Anniversary</div>
+        <div id="cinema-names" class="cinema-wm-names">Elena &amp; Julian</div>
+      </div>
+      <div class="cinema-exit-hint" data-i18n="cinemaHint">Tap anywhere to exit Reels Mode</div>
     </div>
 
     <!-- Personalize Studio Drawer -->
@@ -236,6 +277,16 @@
                 <button type="button" class="theme-chip" data-theme="ember">
                   <span class="swatch swatch-ember"></span>
                   Golden Ember
+                  <span class="chip-tag chip-pro" data-pro-tag>✦ Pro</span>
+                </button>
+                <button type="button" class="theme-chip" data-theme="kyoto">
+                  <span class="swatch swatch-kyoto"></span>
+                  Kyoto Sakura
+                  <span class="chip-tag chip-pro" data-pro-tag>✦ Pro</span>
+                </button>
+                <button type="button" class="theme-chip" data-theme="aurora">
+                  <span class="swatch swatch-aurora"></span>
+                  Aurora Sky
                   <span class="chip-tag chip-pro" data-pro-tag>✦ Pro</span>
                 </button>
               </div>
@@ -296,6 +347,22 @@
                 </button>
               </div>
               <audio id="studio-voice-preview" class="studio-audio hidden" controls></audio>
+            </div>
+
+            <!-- Time-Capsule Future Letter Settings -->
+            <div class="studio-section-box">
+              <div class="studio-section-head">
+                <span data-i18n="capsuleSectionTitle">Time-Capsule Future Letter</span>
+                <span class="chip-tag chip-pro" data-pro-tag>✦ Pro</span>
+              </div>
+              <label class="field">
+                <span data-i18n="capsuleDateLabel">Future Unlock Date</span>
+                <input id="input-capsule-date" type="date" />
+              </label>
+              <label class="field">
+                <span data-i18n="capsuleMsgLabel">Message Sealed for the Future</span>
+                <textarea id="input-capsule-message" rows="3"></textarea>
+              </label>
             </div>
           </div>
 

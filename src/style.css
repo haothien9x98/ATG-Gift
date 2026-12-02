@@ -33,6 +33,24 @@ body.theme-ember {
   --glass-border: rgba(255, 206, 150, 0.24);
 }
 
+body.theme-kyoto {
+  --accent: #ffadc6;
+  --accent-strong: #ff6b9d;
+  --gold: #ffd699;
+  --glass-bg: rgba(24, 10, 30, 0.66);
+  --glass-strong: rgba(24, 10, 30, 0.92);
+  --glass-border: rgba(255, 183, 197, 0.26);
+}
+
+body.theme-aurora {
+  --accent: #72efdd;
+  --accent-strong: #48bfe3;
+  --gold: #c8f7ff;
+  --glass-bg: rgba(6, 18, 28, 0.66);
+  --glass-strong: rgba(6, 18, 28, 0.92);
+  --glass-border: rgba(114, 239, 221, 0.26);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -82,7 +100,12 @@ body {
 #passcode-pro-lock.hidden,
 #passcode-editor-fields.hidden,
 #voice-rec-timer.hidden,
-#btn-voice-clear.hidden {
+#btn-voice-clear.hidden,
+#letter-pane-now.hidden,
+#letter-pane-capsule.hidden,
+#capsule-sealed-view.hidden,
+#capsule-open-view.hidden,
+.cinema-overlay.hidden {
   display: none !important;
 }
 
@@ -731,6 +754,14 @@ body {
   background: linear-gradient(135deg, #ff7b54, #ffe194);
 }
 
+.swatch-kyoto {
+  background: linear-gradient(135deg, #ff7aa2, #ffd699);
+}
+
+.swatch-aurora {
+  background: linear-gradient(135deg, #56f5c0, #48bfe3, #7b2cbf);
+}
+
 .studio-note {
   font-size: 13px;
   line-height: 1.5;
@@ -1268,6 +1299,113 @@ body {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--gold);
+}
+
+/* Time-Capsule Letter Tabs & Countdown */
+.letter-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+  margin-bottom: 20px;
+}
+
+.letter-mode-tab {
+  min-height: 36px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.letter-mode-tab.active {
+  background: rgba(245, 208, 138, 0.18);
+  color: var(--gold);
+}
+
+.capsule-sealed-box {
+  text-align: center;
+  padding: 20px 14px;
+  border-radius: 18px;
+  background: rgba(245, 208, 138, 0.06);
+  border: 1px dashed rgba(245, 208, 138, 0.36);
+}
+
+.capsule-target-date {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 6px 0 12px;
+}
+
+.capsule-countdown-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.capsule-countdown-value {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+  margin-bottom: 18px;
+}
+
+/* Clean 9:16 Reels / TikTok Cinema Mode */
+.cinema-pill {
+  color: var(--gold);
+  border-color: rgba(245, 208, 138, 0.38);
+}
+
+.cinema-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 24px 20px calc(36px + var(--safe-bottom));
+  cursor: pointer;
+}
+
+.cinema-watermark {
+  text-align: center;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.75);
+  margin-bottom: 14px;
+}
+
+.cinema-wm-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.28em;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+
+.cinema-wm-names {
+  font-family: var(--font-serif);
+  font-size: clamp(1.9rem, 7vw, 2.8rem);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cinema-exit-hint {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.48);
 }
 
 /* Print-only Foil QR Gift Card */

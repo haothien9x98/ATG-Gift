@@ -19,6 +19,9 @@ let isTourRunning = false;
 let tourTimer = null;
 let previewTimer = null;
 let previewedTheme = null;
+let isCinemaMode = false;
+let cinemaInterval = null;
+let capsulePeeked = false;
 
 // Voice recorder state
 let mediaRecorder = null;
@@ -80,6 +83,17 @@ const letterVoiceBox = document.getElementById('letter-voice-box');
 const letterVoicePlayBtn = document.getElementById('letter-voice-play-btn');
 const letterVoiceDuration = document.getElementById('letter-voice-duration');
 const letterVoiceAudio = document.getElementById('letter-voice-audio');
+const letterPaneNow = document.getElementById('letter-pane-now');
+const letterPaneCapsule = document.getElementById('letter-pane-capsule');
+const capsuleSealedView = document.getElementById('capsule-sealed-view');
+const capsuleOpenView = document.getElementById('capsule-open-view');
+const capsuleTargetDate = document.getElementById('capsule-target-date');
+const capsuleCountdownValue = document.getElementById('capsule-countdown-value');
+const capsuleBodyDisplay = document.getElementById('capsule-body-display');
+
+const cinemaOverlay = document.getElementById('cinema-overlay');
+const cinemaTitle = document.getElementById('cinema-title');
+const cinemaNames = document.getElementById('cinema-names');
 
 const studioBackdrop = document.getElementById('studio-backdrop');
 const inputNames = document.getElementById('input-names');
@@ -93,6 +107,8 @@ const passcodeEditorFields = document.getElementById('passcode-editor-fields');
 const inputLetterGreeting = document.getElementById('input-letter-greeting');
 const inputLetterBody = document.getElementById('input-letter-body');
 const inputLetterSignoff = document.getElementById('input-letter-signoff');
+const inputCapsuleDate = document.getElementById('input-capsule-date');
+const inputCapsuleMessage = document.getElementById('input-capsule-message');
 const btnVoiceRecord = document.getElementById('btn-voice-record');
 const voiceRecTimer = document.getElementById('voice-rec-timer');
 const btnVoiceClear = document.getElementById('btn-voice-clear');
@@ -262,12 +278,15 @@ function applyConfigToUI() {
   introNames.textContent = config.coupleNames;
   hudTitle.textContent = config.anniversaryTitle;
   hudNames.textContent = config.coupleNames;
+  cinemaTitle.textContent = config.anniversaryTitle;
+  cinemaNames.textContent = config.coupleNames;
 
-  // Letter content
+  // Letter & Time Capsule content
   letterDateBadge.textContent = `${config.anniversaryTitle.toUpperCase()} · ${config.coupleNames.toUpperCase()}`;
   letterGreetingDisplay.textContent = config.letterGreeting;
   letterBodyDisplay.textContent = config.letterBody;
   letterSignoffDisplay.textContent = config.letterSignoff;
+  capsuleBodyDisplay.textContent = config.capsuleMessage || '';
 
   // Sync studio inputs
   inputNames.value = config.coupleNames;
@@ -278,6 +297,10 @@ function applyConfigToUI() {
   inputLetterGreeting.value = config.letterGreeting;
   inputLetterBody.value = config.letterBody;
   inputLetterSignoff.value = config.letterSignoff;
+  inputCapsuleDate.value = config.capsuleUnlockDate || '';
+  inputCapsuleMessage.value = config.capsuleMessage || '';
+
+  updateTimeCapsuleView();
 
   document.querySelectorAll('.theme-chip').forEach((chip) => {
     chip.classList.toggle('active', chip.dataset.theme === config.theme);
@@ -318,6 +341,67 @@ function updateCounter() {
   cntHours.textContent = String(hours).padStart(2, '0');
   cntMins.textContent = String(mins).padStart(2, '0');
   cntSecs.textContent = String(secs).padStart(2, '0');
+
+  updateTimeCapsuleView();
+}
+
+function updateTimeCapsuleView() {
+  const targetStr = config.capsuleUnlockDate || '2027-06-14';
+  const target = new Date(`${targetStr}T00:00:00`);
+  const now = new Date();
+  const diffMs = target - now;
+
+  const formattedDate = Number.isNaN(target.getTime())
+    ? targetStr
+    : target.toLocaleDateString(config.lang === 'vi' ? 'vi-VN' : 'en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+  capsuleTargetDate.textContent = formattedDate;
+
+  if (diffMs <= 0 || capsulePeeked) {
+    capsuleSealedView.classList.add('hidden');
+    capsuleOpenView.classList.remove('hidden');
+  } else {
+    capsuleOpenView.classList.add('hidden');
+    capsuleSealedView.classList.remove('hidden');
+    const totalSec = Math.floor(diffMs / 1000);
+    const d = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    capsuleCountdownValue.textContent = `${d}d · ${String(h).padStart(2, '0')}h · ${String(m).padStart(2, '0')}m · ${String(s).padStart(2, '0')}s`;
+  }
+}
+
+function enterCinemaMode() {
+  stopStoryTour();
+  closeMemoryPanel();
+  letterModal.classList.add('hidden');
+  studioBackdrop.classList.add('hidden');
+  upgradeModal.classList.add('hidden');
+  qrModal.classList.add('hidden');
+
+  isCinemaMode = true;
+  topHud.classList.add('hidden');
+  bottomDock.classList.add('hidden');
+  cinemaOverlay.classList.remove('hidden');
+
+  scene.resetCamera();
+  scene.launchWish();
+  cinemaInterval = setInterval(() => {
+    if (isCinemaMode) scene.launchWish();
+  }, 3200);
+}
+
+function exitCinemaMode() {
+  if (!isCinemaMode) return;
+  isCinemaMode = false;
+  clearInterval(cinemaInterval);
+  cinemaOverlay.classList.add('hidden');
+  topHud.classList.remove('hidden');
+  bottomDock.classList.remove('hidden');
 }
 
 function renderMemoryPanel(index) {
@@ -737,6 +821,27 @@ passcodeGuessInput.addEventListener('keydown', (e) => {
 langToggleIntro.addEventListener('click', toggleLanguage);
 langToggleHud.addEventListener('click', toggleLanguage);
 
+document.getElementById('btn-cinema-mode').addEventListener('click', enterCinemaMode);
+cinemaOverlay.addEventListener('click', exitCinemaMode);
+
+// Love Letter vs Time Capsule tabs
+document.querySelectorAll('.letter-mode-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.letter-mode-tab').forEach((tEl) => tEl.classList.remove('active'));
+    tab.classList.add('active');
+    const isCapsule = tab.dataset.letterTab === 'capsule';
+    letterPaneNow.classList.toggle('hidden', isCapsule);
+    letterPaneCapsule.classList.toggle('hidden', !isCapsule);
+    if (isCapsule) updateTimeCapsuleView();
+  });
+});
+
+document.getElementById('btn-capsule-peek').addEventListener('click', () => {
+  capsulePeeked = true;
+  updateTimeCapsuleView();
+  soundscape.playMemoryChime();
+});
+
 planBadgeBtn.addEventListener('click', () => {
   if (config.isPro) {
     config.isPro = false;
@@ -997,6 +1102,17 @@ inputLetterSignoff.addEventListener('input', (e) => {
   applyConfigToUI();
   saveConfig(config);
 });
+inputCapsuleDate.addEventListener('input', (e) => {
+  config.capsuleUnlockDate = e.target.value;
+  capsulePeeked = false;
+  updateTimeCapsuleView();
+  saveConfig(config);
+});
+inputCapsuleMessage.addEventListener('input', (e) => {
+  config.capsuleMessage = e.target.value;
+  applyConfigToUI();
+  saveConfig(config);
+});
 
 btnVoiceRecord.addEventListener('click', toggleVoiceRecording);
 btnVoiceClear.addEventListener('click', () => {
@@ -1055,6 +1171,10 @@ window.addEventListener('keydown', (e) => {
     scene.launchWish();
     soundscape.playWishSparkle();
   } else if (e.code === 'Escape') {
+    if (isCinemaMode) {
+      exitCinemaMode();
+      return;
+    }
     letterVoiceAudio.pause();
     letterModal.classList.add('hidden');
     studioBackdrop.classList.add('hidden');

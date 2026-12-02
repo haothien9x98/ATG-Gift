@@ -46,6 +46,40 @@ export const THEMES = {
     particleB: 0xffe699,
     particleC: 0xff7b54,
     cssClass: 'theme-ember'
+  },
+  kyoto: {
+    id: 'kyoto',
+    name: 'Kyoto Lantern River',
+    accent: '#ffadc6',
+    accentStrong: '#ff6b9d',
+    gold: '#ffd699',
+    bgHex: 0x100714,
+    fogHex: 0x160a1b,
+    heartColor: 0xff7aa2,
+    heartEmissive: 0x6e1338,
+    ringColor: 0xffcf87,
+    particleA: 0xffb7c5,
+    particleB: 0xffe0a8,
+    particleC: 0xff8fab,
+    cssClass: 'theme-kyoto',
+    worldEffect: 'kyoto'
+  },
+  aurora: {
+    id: 'aurora',
+    name: 'Aurora Sanctuary',
+    accent: '#72efdd',
+    accentStrong: '#48bfe3',
+    gold: '#c8f7ff',
+    bgHex: 0x030c14,
+    fogHex: 0x05121d,
+    heartColor: 0x56cfe1,
+    heartEmissive: 0x0e4459,
+    ringColor: 0xb8f2e6,
+    particleA: 0x64dfdf,
+    particleB: 0x80ffdb,
+    particleC: 0x7400b8,
+    cssClass: 'theme-aurora',
+    worldEffect: 'aurora'
   }
 };
 
@@ -62,6 +96,9 @@ export const DEFAULT_CONFIG = {
   passcodeAnswer: '',
   voiceNoteData: null,
   voiceNoteDuration: 0,
+  capsuleUnlockDate: '2027-06-14',
+  capsuleMessage:
+    'If you are reading this, we just completed another unforgettable orbit around the sun together. Thank you for still being my favorite place in the universe.',
   letterGreeting: 'My Dearest,',
   letterBody:
     'Every orbit around the sun with you feels like discovering a brand new constellation. Thank you for the quiet Sunday mornings, the spontaneous detours, the laughter that makes time stand still, and the warmth you bring into every room.\n\nHere is to every memory we have already woven together—and to all the galaxies still waiting ahead of us.',
@@ -146,6 +183,8 @@ export function loadConfig() {
         theme: c.th,
         passcodePrompt: c.pp || '',
         passcodeAnswer: c.pa || '',
+        capsuleUnlockDate: c.cd || DEFAULT_CONFIG.capsuleUnlockDate,
+        capsuleMessage: c.cm || DEFAULT_CONFIG.capsuleMessage,
         letterGreeting: c.lg,
         letterBody: c.lb,
         letterSignoff: c.ls
@@ -198,6 +237,8 @@ export function buildShareUrl(config) {
     theme: config.theme,
     passcodePrompt: config.passcodePrompt || '',
     passcodeAnswer: config.passcodeAnswer || '',
+    capsuleUnlockDate: config.capsuleUnlockDate || '',
+    capsuleMessage: config.capsuleMessage || '',
     letterGreeting: config.letterGreeting,
     letterBody: config.letterBody,
     letterSignoff: config.letterSignoff,

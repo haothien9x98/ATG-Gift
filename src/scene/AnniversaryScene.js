@@ -34,6 +34,7 @@ export class AnniversaryScene {
     this.initPedestal();
     this.initCenterpieceHeart();
     this.initOrreryRings();
+    this.initWorldEffects();
     this.buildMemoryConstellation(config.memories);
     this.initControls();
     this.bindEvents();
@@ -449,6 +450,167 @@ export class AnniversaryScene {
     });
   }
 
+  initWorldEffects() {
+    // --- 1. Kyoto Lantern River (3D Sakura Petals + Ambient Horizon Lanterns) ---
+    this.kyotoGroup = new THREE.Group();
+    this.scene.add(this.kyotoGroup);
+
+    const petalShape = new THREE.Shape();
+    petalShape.moveTo(0, 0);
+    petalShape.bezierCurveTo(0.08, 0.06, 0.1, 0.19, 0.02, 0.26);
+    petalShape.lineTo(0, 0.22);
+    petalShape.lineTo(-0.02, 0.26);
+    petalShape.bezierCurveTo(-0.1, 0.19, -0.08, 0.06, 0, 0);
+
+    const petalGeo = new THREE.ShapeGeometry(petalShape, 8);
+    const petalMat = new THREE.MeshStandardMaterial({
+      color: 0xffb7c5,
+      emissive: 0xff6b9d,
+      emissiveIntensity: 0.35,
+      roughness: 0.4,
+      side: THREE.DoubleSide
+    });
+
+    const petalCount = 160;
+    this.sakuraMesh = new THREE.InstancedMesh(petalGeo, petalMat, petalCount);
+    this.sakuraData = [];
+    this.sakuraDummy = new THREE.Object3D();
+
+    for (let i = 0; i < petalCount; i++) {
+      this.sakuraData.push({
+        x: (Math.random() - 0.5) * 24,
+        y: (Math.random() - 0.5) * 14 + 2,
+        z: (Math.random() - 0.5) * 22,
+        vx: -0.25 - Math.random() * 0.35,
+        vy: -0.35 - Math.random() * 0.45,
+        vz: (Math.random() - 0.5) * 0.2,
+        rx: Math.random() * Math.PI * 2,
+        ry: Math.random() * Math.PI * 2,
+        rz: Math.random() * Math.PI * 2,
+        spin: 0.6 + Math.random() * 1.4,
+        scale: 0.55 + Math.random() * 0.75
+      });
+    }
+    this.kyotoGroup.add(this.sakuraMesh);
+
+    // Ambient warm paper lanterns hovering along the distant Kyoto river
+    this.kyotoLanterns = [];
+    const lBodyGeo = new THREE.CylinderGeometry(0.24, 0.18, 0.46, 12, 1, true);
+    const lBodyMat = new THREE.MeshBasicMaterial({
+      color: 0xffcf87,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide
+    });
+    const lCoreGeo = new THREE.SphereGeometry(0.1, 10, 10);
+    const lCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff6d6 });
+
+    for (let i = 0; i < 14; i++) {
+      const g = new THREE.Group();
+      const angle = (i / 14) * Math.PI * 2;
+      const dist = 10.5 + (i % 3) * 2.4;
+      const baseY = -1.6 + (i % 4) * 1.45;
+      g.position.set(Math.cos(angle) * dist, baseY, Math.sin(angle) * dist);
+      g.add(new THREE.Mesh(lBodyGeo, lBodyMat));
+      g.add(new THREE.Mesh(lCoreGeo, lCoreMat));
+      this.kyotoGroup.add(g);
+      this.kyotoLanterns.push({ group: g, baseY, phase: i * 0.9 });
+    }
+
+    // --- 2. Aurora Sanctuary (Custom GLSL Northern Lights Curtain + Arctic Snowdust) ---
+    this.auroraGroup = new THREE.Group();
+    this.scene.add(this.auroraGroup);
+
+    this.auroraMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        uniform float uTime;
+        void main() {
+          vUv = uv;
+          vec3 pos = position;
+          float wave = sin(uv.x * 12.0 + uTime * 0.55) * 1.15 + cos(uv.x * 6.0 - uTime * 0.35) * 0.8;
+          pos.z += wave * sin(uv.y * 3.14159);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        uniform float uTime;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        }
+
+        void main() {
+          // Vertical curtain bands shimmering horizontally
+          float band1 = sin(vUv.x * 26.0 + uTime * 0.7) * 0.5 + 0.5;
+          float band2 = sin(vUv.x * 48.0 - uTime * 0.45 + vUv.y * 2.2) * 0.5 + 0.5;
+          float curtain = pow(band1 * 0.65 + band2 * 0.35, 1.8);
+
+          // Soft vertical fade at bottom and top of sky ribbon
+          float vFade = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.22, vUv.y);
+          float hFade = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
+
+          vec3 emerald = vec3(0.25, 0.98, 0.72);
+          vec3 cyan = vec3(0.28, 0.78, 0.96);
+          vec3 violet = vec3(0.56, 0.24, 0.92);
+
+          vec3 col = mix(emerald, cyan, smoothstep(0.1, 0.55, vUv.y));
+          col = mix(col, violet, smoothstep(0.45, 0.92, vUv.y));
+
+          float alpha = curtain * vFade * hFade * 0.58;
+          gl_FragColor = vec4(col * 1.15, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+
+    const curtainGeo = new THREE.CylinderGeometry(18, 20, 11, 72, 16, true, Math.PI * 0.55, Math.PI * 0.9);
+    const curtain1 = new THREE.Mesh(curtainGeo, this.auroraMaterial);
+    curtain1.position.set(0, 6.2, -3);
+    this.auroraGroup.add(curtain1);
+
+    const curtain2 = new THREE.Mesh(curtainGeo, this.auroraMaterial);
+    curtain2.position.set(2, 7.6, -6);
+    curtain2.rotation.y = 0.55;
+    curtain2.scale.set(1.15, 0.85, 1.15);
+    this.auroraGroup.add(curtain2);
+
+    // Arctic ice-crystal snowdust
+    const snowCount = 360;
+    const snowPos = new Float32Array(snowCount * 3);
+    for (let i = 0; i < snowCount; i++) {
+      snowPos[i * 3] = (Math.random() - 0.5) * 24;
+      snowPos[i * 3 + 1] = (Math.random() - 0.5) * 14 + 2;
+      snowPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+    const snowMat = new THREE.PointsMaterial({
+      color: 0xd0f8ff,
+      size: 0.08,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    this.auroraSnow = new THREE.Points(snowGeo, snowMat);
+    this.auroraGroup.add(this.auroraSnow);
+
+    this.updateWorldVisibility(this.theme.worldEffect);
+  }
+
+  updateWorldVisibility(worldEffect) {
+    if (this.kyotoGroup) this.kyotoGroup.visible = worldEffect === 'kyoto';
+    if (this.auroraGroup) this.auroraGroup.visible = worldEffect === 'aurora';
+  }
+
   buildMemoryConstellation(memories) {
     // Dispose previous memory meshes if rebuilding
     this.memoryGroups.forEach((entry) => {
@@ -709,6 +871,7 @@ export class AnniversaryScene {
     this.constellationLines.forEach((line) => {
       line.material.color.setHex(theme.ringColor);
     });
+    this.updateWorldVisibility(theme.worldEffect);
   }
 
   updateMemories(memories) {
@@ -844,6 +1007,48 @@ export class AnniversaryScene {
     // Update shaders
     this.starMaterial.uniforms.uTime.value = elapsed;
     this.haloMaterial.uniforms.uTime.value = elapsed;
+
+    // Update Kyoto world (tumbling sakura petals + gentle horizon lanterns)
+    if (this.kyotoGroup && this.kyotoGroup.visible) {
+      for (let i = 0; i < this.sakuraData.length; i++) {
+        const p = this.sakuraData[i];
+        p.x += (p.vx + Math.sin(elapsed * 0.8 + i) * 0.14) * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        p.rx += p.spin * dt;
+        p.ry += p.spin * 0.7 * dt;
+        if (p.y < -4.5) {
+          p.y = 9.5;
+          p.x = (Math.random() - 0.5) * 24;
+        }
+        if (p.x < -13) p.x = 13;
+
+        this.sakuraDummy.position.set(p.x, p.y, p.z);
+        this.sakuraDummy.rotation.set(p.rx, p.ry, p.rz);
+        this.sakuraDummy.scale.setScalar(p.scale);
+        this.sakuraDummy.updateMatrix();
+        this.sakuraMesh.setMatrixAt(i, this.sakuraDummy.matrix);
+      }
+      this.sakuraMesh.instanceMatrix.needsUpdate = true;
+
+      this.kyotoLanterns.forEach((l) => {
+        l.group.position.y = l.baseY + Math.sin(elapsed * 0.85 + l.phase) * 0.25;
+        l.group.rotation.y = elapsed * 0.2 + l.phase;
+      });
+    }
+
+    // Update Aurora world (flowing GLSL northern lights + drifting ice snow)
+    if (this.auroraGroup && this.auroraGroup.visible) {
+      this.auroraMaterial.uniforms.uTime.value = elapsed;
+      const posAttr = this.auroraSnow.geometry.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        let y = posAttr.getY(i) - 0.35 * dt;
+        if (y < -4.5) y = 9.5;
+        posAttr.setY(i, y);
+      }
+      posAttr.needsUpdate = true;
+      this.auroraSnow.rotation.y = elapsed * 0.03;
+    }
 
     // Gentle cosmos rotation
     this.starfield.rotation.y = elapsed * 0.014;
