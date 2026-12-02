@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#090612" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Celestial Keepsake — 3D Anniversary Experience</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="theme-rosegold">
+    <!-- Full-viewport 3D WebGL Canvas -->
+    <canvas id="scene-canvas" aria-label="Interactive 3D Anniversary Keepsake"></canvas>
+
+    <!-- Intro Welcome Overlay -->
+    <div id="intro-overlay" class="intro-overlay">
+      <div class="intro-card">
+        <div class="intro-eyebrow">A 3D Celestial Keepsake</div>
+        <h1 id="intro-title" class="intro-title">Happy Anniversary</h1>
+        <p id="intro-names" class="intro-names">Elena &amp; Julian</p>
+        <button id="open-keepsake-btn" class="primary-cta">
+          <span class="cta-glow"></span>
+          <span>Open Your Keepsake</span>
+        </button>
+        <p class="intro-hint">Swipe to orbit · Pinch to zoom · Tap memories</p>
+      </div>
+    </div>
+
+    <!-- Main Experience HUD -->
+    <header id="top-hud" class="top-hud hidden">
+      <div class="brand-block">
+        <div class="brand-top-row">
+          <span id="hud-title" class="hud-eyebrow">Happy Anniversary</span>
+          <button id="plan-badge-btn" class="plan-badge" title="View Eternal Keepsake upgrade">
+            Free Preview · Upgrade ✦
+          </button>
+        </div>
+        <h2 id="hud-names" class="hud-names">Elena &amp; Julian</h2>
+      </div>
+
+      <div class="counter-pill" aria-label="Time together counter">
+        <div class="counter-label">Together For</div>
+        <div class="counter-grid">
+          <div class="counter-unit">
+            <span id="cnt-years" class="counter-val">0</span>
+            <span class="counter-key">Yrs</span>
+          </div>
+          <span class="counter-sep">·</span>
+          <div class="counter-unit">
+            <span id="cnt-days" class="counter-val">0</span>
+            <span class="counter-key">Days</span>
+          </div>
+          <span class="counter-sep">·</span>
+          <div class="counter-unit">
+            <span id="cnt-hours" class="counter-val">00</span>
+            <span class="counter-key">Hrs</span>
+          </div>
+          <span class="counter-sep">·</span>
+          <div class="counter-unit">
+            <span id="cnt-mins" class="counter-val">00</span>
+            <span class="counter-key">Min</span>
+          </div>
+          <span class="counter-sep">·</span>
+          <div class="counter-unit">
+            <span id="cnt-secs" class="counter-val">00</span>
+            <span class="counter-key">Sec</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Memory Detail Floating Panel / Mobile Bottom Sheet -->
+    <aside id="memory-panel" class="memory-panel hidden" aria-live="polite">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="memory-panel-header">
+        <span id="mem-chapter" class="mem-chapter">CHAPTER 01</span>
+        <button id="mem-close-btn" class="icon-btn" title="Close memory view" aria-label="Close">
+          ✕
+        </button>
+      </div>
+      <div id="mem-unlocked-content">
+        <h3 id="mem-title" class="mem-title">The First Spark</h3>
+        <div id="mem-date" class="mem-date">June 14, 2022</div>
+        <p id="mem-note" class="mem-note"></p>
+      </div>
+      <div id="mem-locked-content" class="mem-locked-box hidden">
+        <div class="locked-pill">✦ Eternal Keepsake Chapter</div>
+        <h3 id="mem-locked-title" class="mem-title">Coastal Road Trip</h3>
+        <p class="mem-note">
+          Unlock all 6 floating 3D chapters, personal photo Polaroids, and Cinematic Story Tour to craft your complete anniversary universe.
+        </p>
+        <button id="mem-unlock-cta" class="primary-btn full-width">Unlock Eternal Keepsake</button>
+      </div>
+      <div class="memory-panel-nav">
+        <button id="mem-prev-btn" class="ghost-btn">← Prev</button>
+        <span id="mem-index-label" class="mem-index-label">1 / 6</span>
+        <button id="mem-next-btn" class="ghost-btn">Next →</button>
+      </div>
+    </aside>
+
+    <!-- Bottom Interactive Dock -->
+    <nav id="bottom-dock" class="bottom-dock hidden" aria-label="Experience controls">
+      <button id="btn-memories" class="dock-btn" title="Tour floating 3D memories">
+        <span class="dock-icon">✦</span>
+        <span class="dock-label">Memories</span>
+      </button>
+      <button id="btn-wish" class="dock-btn dock-btn-accent" title="Launch sky lanterns & heart fireworks (Space)">
+        <span class="dock-icon">✧</span>
+        <span class="dock-label">Wish</span>
+      </button>
+      <button id="btn-letter" class="dock-btn" title="Read the anniversary love letter">
+        <span class="dock-icon">✉</span>
+        <span class="dock-label">Letter</span>
+      </button>
+      <button id="btn-music" class="dock-btn" title="Toggle ambient music box">
+        <span id="music-icon" class="dock-icon">♪</span>
+        <span id="music-label" class="dock-label">Music</span>
+      </button>
+      <button id="btn-personalize" class="dock-btn" title="Customize names, photos, and theme">
+        <span class="dock-icon">⚙</span>
+        <span class="dock-label">Studio</span>
+      </button>
+      <button id="btn-reset-view" class="dock-btn" title="Cinematic Story Tour / Reset View">
+        <span id="tour-icon" class="dock-icon">▶</span>
+        <span id="tour-label" class="dock-label">Tour</span>
+      </button>
+    </nav>
+
+    <!-- Love Letter Modal -->
+    <div id="letter-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="letter-greeting-display">
+      <div class="letter-card">
+        <button id="letter-close-btn" class="icon-btn modal-close" aria-label="Close letter">✕</button>
+        <div class="wax-seal" aria-hidden="true">♥</div>
+        <div id="letter-date-badge" class="letter-date-badge">ANNIVERSARY KEEPSAKE</div>
+        <h3 id="letter-greeting-display" class="letter-greeting">My Dearest,</h3>
+        <div id="letter-body-display" class="letter-body"></div>
+        <div id="letter-signoff-display" class="letter-signoff"></div>
+      </div>
+    </div>
+
+    <!-- Personalize Studio Drawer -->
+    <div id="studio-backdrop" class="drawer-backdrop hidden">
+      <aside class="studio-drawer" role="dialog" aria-modal="true" aria-label="Personalize Keepsake">
+        <div class="studio-header">
+          <div>
+            <div class="studio-eyebrow">Keepsake Studio</div>
+            <h3 class="studio-title">Personalize Your Gift</h3>
+          </div>
+          <button id="studio-close-btn" class="icon-btn" aria-label="Close studio">✕</button>
+        </div>
+
+        <div class="studio-tabs" role="tablist">
+          <button class="studio-tab active" data-tab="details" role="tab">Details &amp; Theme</button>
+          <button class="studio-tab" data-tab="letter" role="tab">Love Letter</button>
+          <button class="studio-tab" data-tab="memories" role="tab">Memories &amp; Photos</button>
+        </div>
+
+        <div class="studio-body">
+          <!-- Tab 1: Details & Theme -->
+          <div id="tab-details" class="tab-pane active">
+            <label class="field">
+              <span>Couple Names</span>
+              <input id="input-names" type="text" placeholder="e.g. Elena & Julian" />
+            </label>
+            <label class="field">
+              <span>Anniversary Headline</span>
+              <input id="input-title" type="text" placeholder="e.g. Happy 4th Anniversary" />
+            </label>
+            <label class="field">
+              <span>Anniversary Start Date</span>
+              <input id="input-date" type="date" />
+            </label>
+
+            <div class="field">
+              <span>Celestial Atmosphere</span>
+              <div class="theme-picker" id="theme-picker">
+                <button type="button" class="theme-chip" data-theme="rosegold">
+                  <span class="swatch swatch-rosegold"></span>
+                  Rose Gold
+                  <span class="chip-tag">Free</span>
+                </button>
+                <button type="button" class="theme-chip" data-theme="sapphire">
+                  <span class="swatch swatch-sapphire"></span>
+                  Sapphire
+                  <span class="chip-tag chip-pro" data-pro-tag>✦ Pro</span>
+                </button>
+                <button type="button" class="theme-chip" data-theme="ember">
+                  <span class="swatch swatch-ember"></span>
+                  Golden Ember
+                  <span class="chip-tag chip-pro" data-pro-tag>✦ Pro</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Love Letter -->
+          <div id="tab-letter" class="tab-pane">
+            <label class="field">
+              <span>Greeting</span>
+              <input id="input-letter-greeting" type="text" />
+            </label>
+            <label class="field">
+              <span>Message</span>
+              <textarea id="input-letter-body" rows="7"></textarea>
+            </label>
+            <label class="field">
+              <span>Sign-off</span>
+              <textarea id="input-letter-signoff" rows="2"></textarea>
+            </label>
+          </div>
+
+          <!-- Tab 3: Memories & Photos -->
+          <div id="tab-memories" class="tab-pane">
+            <p class="studio-note">
+              Edit each floating 3D Polaroid below or upload your own photos—they render directly in the 3D constellation.
+            </p>
+            <div id="memories-editor-list" class="memories-editor-list"></div>
+          </div>
+        </div>
+
+        <div class="studio-footer">
+          <button id="btn-qr-card" class="primary-btn">Gift Card &amp; Link ✦</button>
+          <button id="btn-reset-defaults" class="ghost-btn">Reset</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Live Theme Preview Banner (Free Demo) -->
+    <div id="preview-banner" class="preview-banner hidden" role="status">
+      <span id="preview-banner-text">Previewing Sapphire (5s)</span>
+      <button id="preview-unlock-btn" class="preview-unlock-btn">Keep This World ✦</button>
+    </div>
+
+    <!-- Eternal Keepsake Upgrade Modal (Interactive Demo) -->
+    <div id="upgrade-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="upgrade-title">
+      <div class="upgrade-card">
+        <button id="upgrade-close-btn" class="icon-btn modal-close" aria-label="Close upgrade modal">✕</button>
+        <div class="upgrade-badge">ETERNAL KEEPSAKE PASS · ONE-TIME GIFT</div>
+        <h3 id="upgrade-title" class="upgrade-title">Make This Memory Truly Forever</h3>
+        <p id="upgrade-context" class="upgrade-context">
+          You’ve felt the spark—unlock the full private universe crafted just for the two of you.
+        </p>
+
+        <ul class="upgrade-perks">
+          <li>
+            <span class="perk-icon">✦</span>
+            <div>
+              <strong>All 6+ 3D Photo Polaroids</strong>
+              <span>Upload your real photos directly onto the floating 3D frames.</span>
+            </div>
+          </li>
+          <li>
+            <span class="perk-icon">▶</span>
+            <div>
+              <strong>Cinematic 3D Story Tour</strong>
+              <span>Auto-piloted camera flight through every milestone with finale fireworks.</span>
+            </div>
+          </li>
+          <li>
+            <span class="perk-icon">✧</span>
+            <div>
+              <strong>All Celestial Worlds</strong>
+              <span>Keep Starlight Sapphire &amp; Golden Hour Ember atmospheres forever.</span>
+            </div>
+          </li>
+          <li>
+            <span class="perk-icon">◈</span>
+            <div>
+              <strong>Permanent Link &amp; Printable QR Gift Card</strong>
+              <span>Share a private keepsake URL or slip a luxury QR card into flowers.</span>
+            </div>
+          </li>
+        </ul>
+
+        <div class="upgrade-price-row">
+          <div>
+            <span class="price-main">$14.99</span>
+            <span class="price-sub">One-time · No subscription</span>
+          </div>
+          <span class="price-guarantee">Instant Demo Unlock</span>
+        </div>
+
+        <button id="btn-unlock-pro" class="primary-cta upgrade-cta">
+          Unlock Eternal Keepsake (Demo)
+        </button>
+        <p class="upgrade-footnote">
+          Interactive product demo — no payment is charged. Toggle back to Free Preview anytime via the top badge.
+        </p>
+      </div>
+    </div>
+
+    <!-- Printable QR Gift Card Modal (Pro Feature) -->
+    <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-card-title">
+      <div class="qr-card-shell">
+        <button id="qr-close-btn" class="icon-btn modal-close" aria-label="Close gift card">✕</button>
+        <div class="qr-foil-card">
+          <div class="qr-eyebrow">SCAN TO ENTER OUR UNIVERSE</div>
+          <h3 id="qr-card-title" class="qr-couple">Elena &amp; Julian</h3>
+          <p id="qr-card-sub" class="qr-sub">Happy Anniversary</p>
+          <canvas id="qr-canvas" width="168" height="168" class="qr-canvas" aria-label="Keepsake QR code"></canvas>
+          <div id="qr-url-label" class="qr-url">keepsake.love/elena-julian</div>
+        </div>
+        <div class="qr-actions">
+          <button id="btn-copy-pro-link" class="primary-btn">Copy Keepsake Link</button>
+          <button id="btn-print-qr" class="ghost-btn">Print / Save Card</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

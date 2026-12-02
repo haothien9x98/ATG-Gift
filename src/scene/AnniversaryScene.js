@@ -1,0 +1,955 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { THEMES } from '../data/defaultData.js';
+import { createPolaroidTexture } from './polaroidTexture.js';
+
+export class AnniversaryScene {
+  constructor(canvas, config, callbacks = {}) {
+    this.canvas = canvas;
+    this.config = config;
+    this.callbacks = callbacks;
+    this.theme = THEMES[config.theme] || THEMES.rosegold;
+
+    this.clock = new THREE.Clock();
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2(-10, -10);
+    this.hoveredCard = null;
+    this.selectedMemoryIndex = -1;
+
+    this.cameraTween = null;
+    this.memoryGroups = [];
+    this.constellationLines = [];
+    this.lanterns = [];
+    this.fireworks = [];
+    this.isDisposed = false;
+
+    this.initRenderer();
+    this.initScene();
+    this.initLights();
+    this.initStarfield();
+    this.initGalaxyRibbon();
+    this.initPedestal();
+    this.initCenterpieceHeart();
+    this.initOrreryRings();
+    this.buildMemoryConstellation(config.memories);
+    this.initControls();
+    this.bindEvents();
+
+    // Start wide for intro reveal
+    this.camera.position.set(0, 6.5, 22);
+    this.controls.target.set(0, 0.8, 0);
+    this.controls.update();
+
+    this.animate();
+  }
+
+  isMobileViewport() {
+    return window.innerWidth < 768 || window.innerHeight > window.innerWidth * 1.15;
+  }
+
+  getOverviewPose() {
+    if (this.isMobileViewport()) {
+      return {
+        pos: new THREE.Vector3(0, 3.4, 16.4),
+        look: new THREE.Vector3(0, 0.55, 0)
+      };
+    }
+    return {
+      pos: new THREE.Vector3(0, 3.0, 12.6),
+      look: new THREE.Vector3(0, 0.75, 0)
+    };
+  }
+
+  initRenderer() {
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    const maxDpr = this.isMobileViewport() ? 1.75 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+  }
+
+  initScene() {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(this.theme.bgHex);
+    this.scene.fog = new THREE.FogExp2(this.theme.fogHex, 0.022);
+
+    this.camera = new THREE.PerspectiveCamera(
+      this.isMobileViewport() ? 54 : 46,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      200
+    );
+
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.62,
+      0.55,
+      0.28
+    );
+    this.composer.addPass(this.bloomPass);
+  }
+
+  initLights() {
+    this.ambientLight = new THREE.AmbientLight(0xd8c8e8, 0.65);
+    this.scene.add(this.ambientLight);
+
+    this.keyLight = new THREE.PointLight(this.theme.heartColor, 26, 28, 1.4);
+    this.keyLight.position.set(0, 2.2, 3.2);
+    this.scene.add(this.keyLight);
+
+    this.rimLight = new THREE.PointLight(this.theme.ringColor, 22, 32, 1.4);
+    this.rimLight.position.set(-5.5, 4.5, -4.5);
+    this.scene.add(this.rimLight);
+
+    this.fillLight = new THREE.PointLight(this.theme.particleC, 16, 30, 1.4);
+    this.fillLight.position.set(6, -1, 4);
+    this.scene.add(this.fillLight);
+
+    this.coreLight = new THREE.PointLight(this.theme.heartColor, 18, 12, 1.8);
+    this.coreLight.position.set(0, 1.25, 0);
+    this.scene.add(this.coreLight);
+  }
+
+  initStarfield() {
+    const count = 2400;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const scales = new Float32Array(count);
+    const phases = new Float32Array(count);
+
+    const cA = new THREE.Color(this.theme.particleA);
+    const cB = new THREE.Color(this.theme.particleB);
+    const cC = new THREE.Color(this.theme.particleC);
+    const palette = [cA, cB, cC, new THREE.Color(0xffffff)];
+
+    for (let i = 0; i < count; i++) {
+      const r = 14 + Math.random() * 58;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = r * Math.cos(phi) * 0.75 + 2;
+      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+      const col = palette[Math.floor(Math.random() * palette.length)];
+      colors[i * 3] = col.r;
+      colors[i * 3 + 1] = col.g;
+      colors[i * 3 + 2] = col.b;
+
+      scales[i] = 0.6 + Math.random() * 2.4;
+      phases[i] = Math.random() * Math.PI * 2;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aScale', new THREE.BufferAttribute(scales, 1));
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+
+    this.starMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) }
+      },
+      vertexShader: `
+        attribute vec3 aColor;
+        attribute float aScale;
+        attribute float aPhase;
+        varying vec3 vColor;
+        varying float vTwinkle;
+        uniform float uTime;
+        uniform float uPixelRatio;
+
+        void main() {
+          vColor = aColor;
+          vTwinkle = 0.55 + 0.45 * sin(uTime * 1.6 + aPhase);
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aScale * uPixelRatio * (110.0 / -mvPosition.z) * (0.85 + 0.3 * vTwinkle);
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        varying float vTwinkle;
+
+        void main() {
+          float d = distance(gl_PointCoord, vec2(0.5));
+          if (d > 0.5) discard;
+          float strength = pow(1.0 - d * 2.0, 2.2);
+          gl_FragColor = vec4(vColor * (0.9 + 0.5 * vTwinkle), strength * vTwinkle);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    this.starfield = new THREE.Points(geo, this.starMaterial);
+    this.scene.add(this.starfield);
+  }
+
+  initGalaxyRibbon() {
+    const count = 1600;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+
+    const innerCol = new THREE.Color(this.theme.particleB);
+    const outerCol = new THREE.Color(this.theme.particleA);
+
+    for (let i = 0; i < count; i++) {
+      const branch = i % 3;
+      const radius = 2.2 + Math.pow(Math.random(), 1.25) * 14.5;
+      const spin = radius * 0.55;
+      const angle = (branch / 3) * Math.PI * 2 + spin;
+      const spread = 0.45 + radius * 0.08;
+
+      positions[i * 3] = Math.cos(angle) * radius + (Math.random() - 0.5) * spread;
+      positions[i * 3 + 1] = -2.1 + (Math.random() - 0.5) * (0.55 + radius * 0.04);
+      positions[i * 3 + 2] = Math.sin(angle) * radius + (Math.random() - 0.5) * spread;
+
+      const mixed = innerCol.clone().lerp(outerCol, Math.min(1, radius / 15));
+      colors[i * 3] = mixed.r;
+      colors[i * 3 + 1] = mixed.g;
+      colors[i * 3 + 2] = mixed.b;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    this.galaxyMaterial = new THREE.PointsMaterial({
+      size: 0.085,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    this.galaxy = new THREE.Points(geo, this.galaxyMaterial);
+    this.scene.add(this.galaxy);
+  }
+
+  initPedestal() {
+    // Sleek dark obsidian disc
+    const baseGeo = new THREE.CylinderGeometry(3.2, 3.6, 0.24, 64);
+    const baseMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0f0b18,
+      metalness: 0.85,
+      roughness: 0.16,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.12
+    });
+    this.pedestal = new THREE.Mesh(baseGeo, baseMat);
+    this.pedestal.position.y = -2.25;
+    this.scene.add(this.pedestal);
+
+    // Custom GLSL animated golden light-ripple halo on the pedestal
+    const haloGeo = new THREE.PlaneGeometry(9.6, 9.6);
+    this.haloMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uColorA: { value: new THREE.Color(this.theme.ringColor) },
+        uColorB: { value: new THREE.Color(this.theme.heartColor) }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        uniform float uTime;
+        uniform vec3 uColorA;
+        uniform vec3 uColorB;
+
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+
+          float wave = sin(r * 22.0 - uTime * 2.4) * 0.5 + 0.5;
+          float ring1 = smoothstep(0.03, 0.0, abs(r - 0.67));
+          float ring2 = smoothstep(0.018, 0.0, abs(r - 0.88));
+          float ripple = pow(wave, 5.0) * smoothstep(1.0, 0.22, r) * 0.35;
+          float centerGlow = exp(-r * 3.8) * 0.48;
+
+          vec3 col = mix(uColorB, uColorA, r);
+          float alpha = clamp(ripple + ring1 * 0.65 + ring2 * 0.35 + centerGlow, 0.0, 1.0);
+          gl_FragColor = vec4(col, alpha * 0.72);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    const haloMesh = new THREE.Mesh(haloGeo, this.haloMaterial);
+    haloMesh.rotation.x = -Math.PI / 2;
+    haloMesh.position.y = -2.11;
+    this.scene.add(haloMesh);
+  }
+
+  initCenterpieceHeart() {
+    this.heartGroup = new THREE.Group();
+    this.heartGroup.position.set(0, 1.15, 0);
+    this.scene.add(this.heartGroup);
+
+    // Parametric heart shape
+    const heartShape = new THREE.Shape();
+    const scale = 0.095;
+    const pts = [];
+    for (let i = 0; i <= 120; i++) {
+      const t = (i / 120) * Math.PI * 2;
+      const x = 16 * Math.pow(Math.sin(t), 3) * scale;
+      const y =
+        (13 * Math.cos(t) -
+          5 * Math.cos(2 * t) -
+          2 * Math.cos(3 * t) -
+          Math.cos(4 * t)) *
+        scale;
+      pts.push(new THREE.Vector2(x, y));
+    }
+    heartShape.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+      heartShape.lineTo(pts[i].x, pts[i].y);
+    }
+
+    const extrudeSettings = {
+      depth: 0.36,
+      bevelEnabled: true,
+      bevelSegments: 24,
+      steps: 1,
+      bevelSize: 0.34,
+      bevelThickness: 0.38,
+      curveSegments: 96
+    };
+
+    const heartGeo = new THREE.ExtrudeGeometry(heartShape, extrudeSettings);
+    heartGeo.center();
+    heartGeo.computeVertexNormals();
+
+    this.heartMaterial = new THREE.MeshPhysicalMaterial({
+      color: this.theme.heartColor,
+      emissive: this.theme.heartEmissive,
+      emissiveIntensity: 0.85,
+      metalness: 0.18,
+      roughness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      iridescence: 0.75,
+      iridescenceIOR: 1.4,
+      transmission: 0.18,
+      thickness: 1.2
+    });
+
+    this.heartMesh = new THREE.Mesh(heartGeo, this.heartMaterial);
+    this.heartGroup.add(this.heartMesh);
+
+    // Inner glowing crystal core
+    const coreGeo = new THREE.OctahedronGeometry(0.42, 2);
+    this.coreMaterial = new THREE.MeshBasicMaterial({
+      color: this.theme.ringColor,
+      transparent: true,
+      opacity: 0.65
+    });
+    this.heartCore = new THREE.Mesh(coreGeo, this.coreMaterial);
+    this.heartGroup.add(this.heartCore);
+
+    // Delicate golden dust aura around the heart
+    const auraCount = 260;
+    const auraPos = new Float32Array(auraCount * 3);
+    for (let i = 0; i < auraCount; i++) {
+      const t = Math.random() * Math.PI * 2;
+      const spread = 0.85 + Math.random() * 0.45;
+      const x = 16 * Math.pow(Math.sin(t), 3) * scale * spread;
+      const y =
+        (13 * Math.cos(t) -
+          5 * Math.cos(2 * t) -
+          2 * Math.cos(3 * t) -
+          Math.cos(4 * t)) *
+        scale *
+        spread;
+      const z = (Math.random() - 0.5) * 1.3;
+      auraPos[i * 3] = x;
+      auraPos[i * 3 + 1] = y;
+      auraPos[i * 3 + 2] = z;
+    }
+    const auraGeo = new THREE.BufferGeometry();
+    auraGeo.setAttribute('position', new THREE.BufferAttribute(auraPos, 3));
+    this.heartAuraMaterial = new THREE.PointsMaterial({
+      color: this.theme.ringColor,
+      size: 0.055,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    this.heartAura = new THREE.Points(auraGeo, this.heartAuraMaterial);
+    this.heartGroup.add(this.heartAura);
+  }
+
+  initOrreryRings() {
+    this.orreryGroup = new THREE.Group();
+    this.orreryGroup.position.set(0, 1.15, 0);
+    this.scene.add(this.orreryGroup);
+
+    this.ringMaterial = new THREE.MeshStandardMaterial({
+      color: this.theme.ringColor,
+      emissive: this.theme.ringColor,
+      emissiveIntensity: 0.28,
+      metalness: 0.92,
+      roughness: 0.2
+    });
+
+    this.rings = [];
+    const specs = [
+      { radius: 2.35, tube: 0.022, tiltX: 0.48, tiltZ: 0.22, speed: 0.35 },
+      { radius: 2.85, tube: 0.016, tiltX: -0.62, tiltZ: 0.35, speed: -0.26 },
+      { radius: 3.35, tube: 0.012, tiltX: 0.2, tiltZ: -0.58, speed: 0.18 }
+    ];
+
+    specs.forEach((spec) => {
+      const ringHolder = new THREE.Group();
+      ringHolder.rotation.x = spec.tiltX;
+      ringHolder.rotation.z = spec.tiltZ;
+
+      const torus = new THREE.Mesh(
+        new THREE.TorusGeometry(spec.radius, spec.tube, 16, 128),
+        this.ringMaterial
+      );
+      torus.rotation.x = Math.PI / 2;
+      ringHolder.add(torus);
+
+      // Orbiting star beads on each ring
+      for (let b = 0; b < 3; b++) {
+        const angle = (b / 3) * Math.PI * 2;
+        const bead = new THREE.Mesh(
+          new THREE.SphereGeometry(0.065, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0xfff5e0 })
+        );
+        bead.position.set(Math.cos(angle) * spec.radius, 0, Math.sin(angle) * spec.radius);
+        ringHolder.add(bead);
+      }
+
+      this.orreryGroup.add(ringHolder);
+      this.rings.push({ group: ringHolder, speed: spec.speed });
+    });
+  }
+
+  buildMemoryConstellation(memories) {
+    // Dispose previous memory meshes if rebuilding
+    this.memoryGroups.forEach((entry) => {
+      this.scene.remove(entry.group);
+      entry.texture.dispose();
+    });
+    this.constellationLines.forEach((line) => {
+      this.scene.remove(line);
+      line.geometry.dispose();
+      line.material.dispose();
+    });
+    this.memoryGroups = [];
+    this.constellationLines = [];
+
+    const count = memories.length;
+    const orbitRadius = 6.2;
+
+    memories.forEach((memory, i) => {
+      // Offset by PI/6 so polaroids symmetrically frame the centerpiece instead of blocking front center
+      const angle = (i / count) * Math.PI * 2 + Math.PI / 6;
+      const baseY = 0.65 + Math.sin(i * 1.15) * 1.1 + (i % 2 === 0 ? 0.35 : -0.15);
+      const x = Math.cos(angle) * orbitRadius;
+      const z = Math.sin(angle) * orbitRadius;
+
+      const group = new THREE.Group();
+      group.position.set(x, baseY, z);
+
+      // Face gently outward while angling toward viewer
+      group.lookAt(x * 2, baseY, z * 2);
+
+      const texture = createPolaroidTexture(memory, i);
+
+      // Polaroid card (artwork visible cleanly on both sides for every orbit angle)
+      const cardGeo = new THREE.BoxGeometry(1.55, 1.88, 0.055);
+      const sideMat = new THREE.MeshStandardMaterial({
+        color: this.theme.ringColor,
+        metalness: 0.8,
+        roughness: 0.25
+      });
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: texture,
+        roughness: 0.32,
+        metalness: 0.05
+      });
+
+      const cardMesh = new THREE.Mesh(cardGeo, [
+        sideMat,
+        sideMat,
+        sideMat,
+        sideMat,
+        frontMat,
+        frontMat
+      ]);
+      cardMesh.userData = { memoryIndex: i };
+      group.add(cardMesh);
+
+      // Subtle golden glow halo behind card
+      const glowFrameGeo = new THREE.PlaneGeometry(1.74, 2.08);
+      const glowFrameMat = new THREE.MeshBasicMaterial({
+        color: this.theme.ringColor,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const glowFrame = new THREE.Mesh(glowFrameGeo, glowFrameMat);
+      glowFrame.position.z = -0.04;
+      group.add(glowFrame);
+
+      this.scene.add(group);
+      this.memoryGroups.push({
+        group,
+        cardMesh,
+        glowFrame,
+        texture,
+        basePos: new THREE.Vector3(x, baseY, z),
+        angle,
+        phase: i * 1.1
+      });
+
+      // Delicate constellation line connecting card to center heart
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 1.15, 0),
+        new THREE.Vector3(x, baseY, z)
+      ]);
+      const lineMat = new THREE.LineBasicMaterial({
+        color: this.theme.ringColor,
+        transparent: true,
+        opacity: 0.16
+      });
+      const line = new THREE.Line(lineGeo, lineMat);
+      this.scene.add(line);
+      this.constellationLines.push(line);
+    });
+  }
+
+  initControls() {
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.055;
+    this.controls.enablePan = false;
+    this.controls.minDistance = 4.0;
+    this.controls.maxDistance = 24;
+    this.controls.maxPolarAngle = Math.PI * 0.62;
+    this.controls.minPolarAngle = Math.PI * 0.18;
+    this.controls.autoRotate = true;
+    this.controls.autoRotateSpeed = 0.45;
+  }
+
+  bindEvents() {
+    this.onResize = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const mobile = this.isMobileViewport();
+      this.camera.fov = mobile ? 54 : 46;
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(w, h);
+      const maxDpr = mobile ? 1.75 : 2;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr));
+      this.composer.setSize(w, h);
+      this.bloomPass.setSize(w, h);
+      if (this.starMaterial) {
+        this.starMaterial.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio, maxDpr);
+      }
+    };
+
+    this.onPointerMove = (e) => {
+      this.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      this.pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    };
+
+    this.pointerDownPos = { x: 0, y: 0 };
+    this.onPointerDown = (e) => {
+      this.pointerDownPos = { x: e.clientX, y: e.clientY };
+    };
+
+    this.onPointerUp = (e) => {
+      // Ignore drag gestures (slightly more forgiving tap threshold on touch screens)
+      const dx = e.clientX - this.pointerDownPos.x;
+      const dy = e.clientY - this.pointerDownPos.y;
+      if (Math.hypot(dx, dy) > 14) return;
+
+      // Only raycast when clicking the canvas directly
+      if (e.target !== this.canvas) return;
+
+      this.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      this.pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+
+      const meshes = this.memoryGroups.map((m) => m.cardMesh);
+      const hits = this.raycaster.intersectObjects(meshes, false);
+      if (hits.length > 0) {
+        const idx = hits[0].object.userData.memoryIndex;
+        this.focusOnMemory(idx);
+        if (this.callbacks.onSelectMemory) {
+          this.callbacks.onSelectMemory(idx);
+        }
+      }
+    };
+
+    window.addEventListener('resize', this.onResize);
+    window.addEventListener('pointermove', this.onPointerMove);
+    window.addEventListener('pointerdown', this.onPointerDown);
+    window.addEventListener('pointerup', this.onPointerUp);
+  }
+
+  playIntroSweep() {
+    const { pos, look } = this.getOverviewPose();
+    this.tweenCamera(pos, look, 2.1);
+    this.launchWish();
+    setTimeout(() => this.launchWish(), 420);
+  }
+
+  focusOnMemory(index) {
+    const entry = this.memoryGroups[index];
+    if (!entry) return;
+    this.selectedMemoryIndex = index;
+    this.controls.autoRotate = false;
+
+    const cardPos = entry.group.position.clone();
+    const outward = new THREE.Vector3(cardPos.x, 0, cardPos.z).normalize();
+
+    if (this.isMobileViewport()) {
+      // On mobile portrait, center the 3D Polaroid cleanly between the top HUD and bottom sheet
+      const camPos = cardPos
+        .clone()
+        .addScaledVector(outward, 5.75)
+        .add(new THREE.Vector3(0, -0.25, 0));
+      const lookTarget = cardPos.clone().add(new THREE.Vector3(0, -0.58, 0));
+      this.tweenCamera(camPos, lookTarget, 1.2);
+    } else {
+      // On desktop, shift look-at slightly right so the 3D Polaroid frames cleanly to the left of the panel
+      const rightVec = new THREE.Vector3()
+        .crossVectors(new THREE.Vector3(0, 1, 0), outward)
+        .normalize();
+      const camPos = cardPos
+        .clone()
+        .addScaledVector(outward, 4.45)
+        .addScaledVector(rightVec, 0.75)
+        .add(new THREE.Vector3(0, 0.25, 0));
+      const lookTarget = cardPos.clone().addScaledVector(rightVec, 0.75);
+      this.tweenCamera(camPos, lookTarget, 1.25);
+    }
+
+    this.constellationLines.forEach((line, i) => {
+      line.material.opacity = i === index ? 0.78 : 0.1;
+    });
+  }
+
+  resetCamera() {
+    this.selectedMemoryIndex = -1;
+    this.controls.autoRotate = true;
+    const { pos, look } = this.getOverviewPose();
+    this.tweenCamera(pos, look, 1.3);
+    this.constellationLines.forEach((line) => {
+      line.material.opacity = 0.16;
+    });
+  }
+
+  tweenCamera(targetPos, targetLookAt, duration = 1.2) {
+    this.cameraTween = {
+      startPos: this.camera.position.clone(),
+      endPos: targetPos.clone(),
+      startLook: this.controls.target.clone(),
+      endLook: targetLookAt.clone(),
+      elapsed: 0,
+      duration
+    };
+  }
+
+  applyTheme(themeId) {
+    const theme = THEMES[themeId] || THEMES.rosegold;
+    this.theme = theme;
+
+    this.scene.background.setHex(theme.bgHex);
+    this.scene.fog.color.setHex(theme.fogHex);
+
+    this.heartMaterial.color.setHex(theme.heartColor);
+    this.heartMaterial.emissive.setHex(theme.heartEmissive);
+    this.coreMaterial.color.setHex(theme.ringColor);
+    this.heartAuraMaterial.color.setHex(theme.ringColor);
+    this.ringMaterial.color.setHex(theme.ringColor);
+    this.ringMaterial.emissive.setHex(theme.ringColor);
+
+    this.keyLight.color.setHex(theme.heartColor);
+    this.rimLight.color.setHex(theme.ringColor);
+    this.fillLight.color.setHex(theme.particleC);
+    this.coreLight.color.setHex(theme.heartColor);
+
+    this.haloMaterial.uniforms.uColorA.value.setHex(theme.ringColor);
+    this.haloMaterial.uniforms.uColorB.value.setHex(theme.heartColor);
+
+    this.memoryGroups.forEach((entry) => {
+      entry.glowFrame.material.color.setHex(theme.ringColor);
+    });
+    this.constellationLines.forEach((line) => {
+      line.material.color.setHex(theme.ringColor);
+    });
+  }
+
+  updateMemories(memories) {
+    this.buildMemoryConstellation(memories);
+  }
+
+  launchWish() {
+    this.spawnSkyLantern();
+    this.spawnHeartFirework();
+  }
+
+  spawnSkyLantern() {
+    const lanternGroup = new THREE.Group();
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 2.5 + Math.random() * 6.5;
+    lanternGroup.position.set(Math.cos(angle) * dist, -2.5, Math.sin(angle) * dist);
+
+    // Warm paper lantern cylinder
+    const bodyGeo = new THREE.CylinderGeometry(0.22, 0.16, 0.42, 16, 1, true);
+    const bodyMat = new THREE.MeshBasicMaterial({
+      color: 0xffd28a,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide
+    });
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    lanternGroup.add(body);
+
+    // Inner candle flame
+    const flame = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfff8dc })
+    );
+    flame.position.y = -0.1;
+    lanternGroup.add(flame);
+
+    this.scene.add(lanternGroup);
+    this.lanterns.push({
+      group: lanternGroup,
+      bodyMat,
+      vy: 0.55 + Math.random() * 0.45,
+      swayPhase: Math.random() * Math.PI * 2,
+      age: 0,
+      maxAge: 14
+    });
+  }
+
+  spawnHeartFirework() {
+    const count = 130;
+    const positions = new Float32Array(count * 3);
+    const velocities = [];
+    const colors = new Float32Array(count * 3);
+
+    const origin = new THREE.Vector3(
+      (Math.random() - 0.5) * 9,
+      3.5 + Math.random() * 3.5,
+      (Math.random() - 0.5) * 6 - 1.5
+    );
+
+    const colA = new THREE.Color(this.theme.heartColor);
+    const colB = new THREE.Color(this.theme.ringColor);
+
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = origin.x;
+      positions[i * 3 + 1] = origin.y;
+      positions[i * 3 + 2] = origin.z;
+
+      // Heart-shaped 3D velocity burst!
+      const t = (i / count) * Math.PI * 2;
+      const hx = 16 * Math.pow(Math.sin(t), 3) * 0.14;
+      const hy =
+        (13 * Math.cos(t) -
+          5 * Math.cos(2 * t) -
+          2 * Math.cos(3 * t) -
+          Math.cos(4 * t)) *
+        0.14;
+      const hz = (Math.random() - 0.5) * 0.7;
+      const speedJitter = 0.85 + Math.random() * 0.35;
+
+      velocities.push(new THREE.Vector3(hx * speedJitter, hy * speedJitter, hz));
+
+      const c = colA.clone().lerp(colB, Math.random());
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const mat = new THREE.PointsMaterial({
+      size: 0.13,
+      vertexColors: true,
+      transparent: true,
+      opacity: 1,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const points = new THREE.Points(geo, mat);
+    this.scene.add(points);
+
+    this.fireworks.push({
+      points,
+      geo,
+      mat,
+      velocities,
+      age: 0,
+      maxAge: 2.8
+    });
+  }
+
+  updateHover() {
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const meshes = this.memoryGroups.map((m) => m.cardMesh);
+    const hits = this.raycaster.intersectObjects(meshes, false);
+    const hitIndex = hits.length > 0 ? hits[0].object.userData.memoryIndex : -1;
+
+    if (hitIndex !== this.hoveredCard) {
+      this.hoveredCard = hitIndex;
+      this.canvas.style.cursor = hitIndex >= 0 ? 'pointer' : 'grab';
+    }
+  }
+
+  animate() {
+    if (this.isDisposed) return;
+    requestAnimationFrame(() => this.animate());
+
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const elapsed = this.clock.getElapsedTime();
+
+    // Update shaders
+    this.starMaterial.uniforms.uTime.value = elapsed;
+    this.haloMaterial.uniforms.uTime.value = elapsed;
+
+    // Gentle cosmos rotation
+    this.starfield.rotation.y = elapsed * 0.014;
+    this.galaxy.rotation.y = -elapsed * 0.045;
+
+    // Heart floating + heartbeat pulse
+    const beat = 1 + Math.pow(Math.sin(elapsed * 2.1), 8) * 0.055;
+    this.heartGroup.scale.setScalar(beat);
+    this.heartGroup.position.y = 1.15 + Math.sin(elapsed * 1.1) * 0.14;
+    this.heartMesh.rotation.y = elapsed * 0.32;
+    this.heartCore.rotation.y = -elapsed * 0.7;
+    this.heartCore.rotation.x = elapsed * 0.45;
+    this.heartAura.rotation.y = elapsed * 0.22;
+
+    // Orrery rings rotation
+    this.orreryGroup.position.y = this.heartGroup.position.y;
+    this.rings.forEach((r) => {
+      r.group.rotation.y += dt * r.speed;
+    });
+
+    // Memory Polaroids gentle hover & float
+    this.memoryGroups.forEach((entry, i) => {
+      const floatY = Math.sin(elapsed * 0.9 + entry.phase) * 0.14;
+      entry.group.position.y = entry.basePos.y + floatY;
+
+      const isActive = i === this.hoveredCard || i === this.selectedMemoryIndex;
+      const targetScale = isActive ? 1.12 : 1.0;
+      entry.group.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1);
+      entry.glowFrame.material.opacity +=
+        ((isActive ? 0.52 : 0.15) - entry.glowFrame.material.opacity) * 0.1;
+
+      // Keep line attached to floating card
+      const posAttr = this.constellationLines[i].geometry.attributes.position;
+      posAttr.setXYZ(0, 0, this.heartGroup.position.y, 0);
+      posAttr.setXYZ(1, entry.group.position.x, entry.group.position.y, entry.group.position.z);
+      posAttr.needsUpdate = true;
+    });
+
+    // Update sky lanterns
+    for (let i = this.lanterns.length - 1; i >= 0; i--) {
+      const l = this.lanterns[i];
+      l.age += dt;
+      l.group.position.y += l.vy * dt;
+      l.group.position.x += Math.sin(elapsed * 1.2 + l.swayPhase) * 0.008;
+      l.group.rotation.y += dt * 0.4;
+      const fade = l.age > l.maxAge - 3 ? Math.max(0, (l.maxAge - l.age) / 3) : 1;
+      l.bodyMat.opacity = 0.85 * fade * (0.92 + Math.sin(elapsed * 9 + l.swayPhase) * 0.08);
+
+      if (l.age >= l.maxAge) {
+        this.scene.remove(l.group);
+        this.lanterns.splice(i, 1);
+      }
+    }
+
+    // Update heart fireworks
+    for (let i = this.fireworks.length - 1; i >= 0; i--) {
+      const fw = this.fireworks[i];
+      fw.age += dt;
+      const posAttr = fw.geo.attributes.position;
+      for (let p = 0; p < fw.velocities.length; p++) {
+        const v = fw.velocities[p];
+        v.multiplyScalar(0.965);
+        v.y -= 0.35 * dt;
+        posAttr.setXYZ(
+          p,
+          posAttr.getX(p) + v.x * dt,
+          posAttr.getY(p) + v.y * dt,
+          posAttr.getZ(p) + v.z * dt
+        );
+      }
+      posAttr.needsUpdate = true;
+      fw.mat.opacity = Math.max(0, 1 - fw.age / fw.maxAge);
+
+      if (fw.age >= fw.maxAge) {
+        this.scene.remove(fw.points);
+        fw.geo.dispose();
+        fw.mat.dispose();
+        this.fireworks.splice(i, 1);
+      }
+    }
+
+    // Smooth camera tween
+    if (this.cameraTween) {
+      this.cameraTween.elapsed += dt;
+      const t = Math.min(1, this.cameraTween.elapsed / this.cameraTween.duration);
+      // Cubic ease out
+      const ease = 1 - Math.pow(1 - t, 3);
+      this.camera.position.lerpVectors(this.cameraTween.startPos, this.cameraTween.endPos, ease);
+      this.controls.target.lerpVectors(this.cameraTween.startLook, this.cameraTween.endLook, ease);
+      if (t >= 1) {
+        this.cameraTween = null;
+      }
+    }
+
+    this.updateHover();
+    this.controls.update();
+    this.composer.render();
+  }
+
+  dispose() {
+    this.isDisposed = true;
+    window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('pointerdown', this.onPointerDown);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    this.controls.dispose();
+    this.renderer.dispose();
+  }
+}
