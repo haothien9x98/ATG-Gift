@@ -87,6 +87,8 @@ export const CENTERPIECES = {
   heart: { id: 'heart', name: 'Crystal Heart', pro: false },
   rose: { id: 'rose', name: 'Enchanted Rose Dome', pro: true },
   rings: { id: 'rings', name: 'Infinity Rings', pro: true },
+  ringbox: { id: 'ringbox', name: 'Velvet Ring Box', pro: true },
+  locket: { id: 'locket', name: 'Diamond Locket', pro: true },
   planets: { id: 'planets', name: 'Twin Planets', pro: true }
 };
 

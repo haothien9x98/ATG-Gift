@@ -635,6 +635,149 @@ export class AnniversaryScene {
     });
     this.planetBridge = new THREE.Points(bridgeGeo, this.planetBridgeMat);
     this.planetsGroup.add(this.planetBridge);
+
+    // --- Model 5: Velvet Proposal Ring Box + Solitaire Diamond Ring ---
+    this.ringboxGroup = new THREE.Group();
+    this.ringboxGroup.position.set(0, 1.0, 0);
+    this.scene.add(this.ringboxGroup);
+
+    const velvetMat = new THREE.MeshPhysicalMaterial({
+      color: 0x260c24,
+      emissive: 0x120412,
+      roughness: 0.88,
+      metalness: 0.04,
+      sheen: 1.0,
+      sheenRoughness: 0.55,
+      sheenColor: new THREE.Color(0xff8fab)
+    });
+    const satinMat = new THREE.MeshStandardMaterial({
+      color: 0xf9f1eb,
+      roughness: 0.42,
+      metalness: 0.05
+    });
+
+    // Box lower shell
+    const boxBase = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.72, 1.85), velvetMat);
+    boxBase.position.y = -0.36;
+    this.ringboxGroup.add(boxBase);
+
+    // Gold clasp & trim line
+    const boxTrim = new THREE.Mesh(new THREE.BoxGeometry(2.01, 0.06, 1.91), this.promiseRingMatA);
+    boxTrim.position.y = -0.02;
+    this.ringboxGroup.add(boxTrim);
+
+    // Plush cushion pad inside box
+    const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.24, 1.58), satinMat);
+    cushion.position.y = -0.06;
+    this.ringboxGroup.add(cushion);
+
+    // Hinged lid pivoted at the back edge
+    this.ringboxLidPivot = new THREE.Group();
+    this.ringboxLidPivot.position.set(0, 0.02, -0.92);
+    this.ringboxLidPivot.rotation.x = -1.78;
+    this.ringboxGroup.add(this.ringboxLidPivot);
+
+    const lidOuter = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.48, 1.85), velvetMat);
+    lidOuter.position.set(0, 0.24, 0.92);
+    this.ringboxLidPivot.add(lidOuter);
+
+    const lidLining = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.06, 1.64), satinMat);
+    lidLining.position.set(0, 0.03, 0.92);
+    this.ringboxLidPivot.add(lidLining);
+
+    // Solitaire engagement ring rising from cushion
+    this.proposalRing = new THREE.Group();
+    this.proposalRing.position.set(0, 0.42, 0.06);
+    this.ringboxGroup.add(this.proposalRing);
+
+    const solBand = new THREE.Mesh(
+      new THREE.TorusGeometry(0.56, 0.075, 24, 72),
+      this.promiseRingMatA
+    );
+    this.proposalRing.add(solBand);
+
+    // 4 delicate prongs + sparkling crown diamond
+    const prongGeo = new THREE.CylinderGeometry(0.022, 0.018, 0.24, 8);
+    for (let p = 0; p < 4; p++) {
+      const a = (p / 4) * Math.PI * 2 + Math.PI / 4;
+      const prong = new THREE.Mesh(prongGeo, this.promiseRingMatA);
+      prong.position.set(Math.cos(a) * 0.14, 0.66, Math.sin(a) * 0.14);
+      prong.rotation.z = -Math.cos(a) * 0.22;
+      prong.rotation.x = Math.sin(a) * 0.22;
+      this.proposalRing.add(prong);
+    }
+
+    this.solitaireDiamond = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.28, 1),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        emissive: 0xdff6ff,
+        emissiveIntensity: 0.78,
+        metalness: 0.08,
+        roughness: 0.02,
+        clearcoat: 1.0,
+        iridescence: 1.0
+      })
+    );
+    this.solitaireDiamond.position.set(0, 0.78, 0);
+    this.solitaireDiamond.scale.set(1.08, 0.92, 1.08);
+    this.proposalRing.add(this.solitaireDiamond);
+
+    // --- Model 6: Diamond Filigree Heart Locket Pendant ---
+    this.locketGroup = new THREE.Group();
+    this.locketGroup.position.set(0, 1.15, 0);
+    this.scene.add(this.locketGroup);
+
+    const heartCurvePts = [];
+    for (let i = 0; i < 64; i++) {
+      const t = (i / 64) * Math.PI * 2;
+      const x = 16 * Math.pow(Math.sin(t), 3) * 0.088;
+      const y =
+        (13 * Math.cos(t) -
+          5 * Math.cos(2 * t) -
+          2 * Math.cos(3 * t) -
+          Math.cos(4 * t)) *
+        0.088;
+      heartCurvePts.push(new THREE.Vector3(x, y, 0));
+    }
+    const heartCurve = new THREE.CatmullRomCurve3(heartCurvePts, true);
+    const locketBezel = new THREE.Mesh(
+      new THREE.TubeGeometry(heartCurve, 96, 0.11, 20, true),
+      this.promiseRingMatA
+    );
+    this.locketGroup.add(locketBezel);
+
+    // Inner delicate second filigree loop
+    const innerBezel = new THREE.Mesh(
+      new THREE.TubeGeometry(heartCurve, 72, 0.04, 12, true),
+      this.promiseRingMatB
+    );
+    innerBezel.scale.setScalar(0.8);
+    this.locketGroup.add(innerBezel);
+
+    // Pendant bail + subtle upper necklace arc
+    const bail = new THREE.Mesh(
+      new THREE.TorusGeometry(0.18, 0.038, 14, 32),
+      this.promiseRingMatA
+    );
+    bail.position.set(0, 0.72, 0);
+    bail.rotation.y = Math.PI / 2;
+    this.locketGroup.add(bail);
+
+    // Floating iridescent gemstone suspended inside the open heart
+    this.locketGemMat = new THREE.MeshPhysicalMaterial({
+      color: this.theme.heartColor,
+      emissive: this.theme.heartEmissive,
+      emissiveIntensity: 0.95,
+      metalness: 0.12,
+      roughness: 0.04,
+      clearcoat: 1.0,
+      iridescence: 1.0
+    });
+    this.locketGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), this.locketGemMat);
+    this.locketGem.position.set(0, -0.05, 0);
+    this.locketGem.scale.set(0.95, 1.25, 0.75);
+    this.locketGroup.add(this.locketGem);
   }
 
   setCenterpiece(id) {
@@ -642,6 +785,8 @@ export class AnniversaryScene {
     this.heartGroup.visible = this.activeCenterpiece === 'heart';
     if (this.roseGroup) this.roseGroup.visible = this.activeCenterpiece === 'rose';
     if (this.ringsGroup) this.ringsGroup.visible = this.activeCenterpiece === 'rings';
+    if (this.ringboxGroup) this.ringboxGroup.visible = this.activeCenterpiece === 'ringbox';
+    if (this.locketGroup) this.locketGroup.visible = this.activeCenterpiece === 'locket';
     if (this.planetsGroup) this.planetsGroup.visible = this.activeCenterpiece === 'planets';
   }
 
@@ -1110,6 +1255,10 @@ export class AnniversaryScene {
     if (this.planetBridgeMat) {
       this.planetBridgeMat.color.setHex(theme.ringColor);
     }
+    if (this.locketGemMat) {
+      this.locketGemMat.color.setHex(theme.heartColor);
+      this.locketGemMat.emissive.setHex(theme.heartEmissive);
+    }
     this.coreMaterial.color.setHex(theme.ringColor);
     this.heartAuraMaterial.color.setHex(theme.ringColor);
     this.ringMaterial.color.setHex(theme.ringColor);
@@ -1347,6 +1496,22 @@ export class AnniversaryScene {
       this.planetsGroup.rotation.y = elapsed * 0.28;
       this.planetA.rotation.y = elapsed * 0.45;
       this.planetB.rotation.y = -elapsed * 0.55;
+    }
+
+    // Velvet Proposal Ring Box animation
+    if (this.ringboxGroup && this.ringboxGroup.visible) {
+      this.ringboxGroup.position.y = centerY - 0.15;
+      this.ringboxGroup.rotation.y = Math.sin(elapsed * 0.45) * 0.42;
+      this.ringboxLidPivot.rotation.x = -1.78 + Math.sin(elapsed * 0.9) * 0.07;
+      this.solitaireDiamond.rotation.y = elapsed * 0.9;
+    }
+
+    // Diamond Heart Locket Pendant animation
+    if (this.locketGroup && this.locketGroup.visible) {
+      this.locketGroup.position.y = centerY;
+      this.locketGroup.rotation.y = elapsed * 0.36;
+      this.locketGem.rotation.y = -elapsed * 0.85;
+      this.locketGem.position.y = -0.05 + Math.sin(elapsed * 1.8) * 0.08;
     }
 
     // Orrery rings rotation
